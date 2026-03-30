@@ -1,0 +1,94 @@
+"""
+ode2sbml — Convert Python ODE systems to SBML (Level 3 Version 2).
+
+Public API
+----------
+from_function(func, state_vars, param_names, initial_conditions,
+              parameter_values, ...)
+from_dict(model_dict, ...)
+from_sympy(odes, params, inits, ...)
+to_sbml(model, filepath)
+to_petab(model, outdir, observables, ...)
+"""
+from __future__ import annotations
+
+from .model import (
+    AssignmentRule,
+    Compartment,
+    EventTrigger,
+    ODEModel,
+    Parameter,
+    RateRule,
+    Species,
+)
+from .parser import from_dict, from_function, from_sympy
+from .converters.sbml_writer import write_sbml, model_to_sbml_string
+from .converters.petab_writer import write_petab
+from .validators.sbml_validator import (
+    SBMLValidationError,
+    validate_sbml_doc,
+    validate_sbml_file,
+    validate_sbml_string,
+)
+
+
+def to_sbml(model: ODEModel, filepath: str) -> None:
+    """
+    Export *model* to an SBML Level 3 Version 2 XML file.
+
+    Parameters
+    ----------
+    model:
+        The :class:`ODEModel` to export.
+    filepath:
+        Destination path for the SBML ``.xml`` file.
+    """
+    write_sbml(model, filepath)
+
+
+def to_petab(
+    model: ODEModel,
+    outdir: str,
+    observables=None,
+    measurements=None,
+    conditions=None,
+) -> str:
+    """
+    Export *model* as a PEtab bundle to *outdir*.
+
+    Returns the path to the generated ``petab_problem.yaml``.
+    """
+    return write_petab(
+        model,
+        outdir,
+        observables=observables,
+        measurements=measurements,
+        conditions=conditions,
+    )
+
+
+__all__ = [
+    # IR classes
+    "ODEModel",
+    "Compartment",
+    "Species",
+    "Parameter",
+    "RateRule",
+    "AssignmentRule",
+    "EventTrigger",
+    # Parsers
+    "from_function",
+    "from_dict",
+    "from_sympy",
+    # Exporters
+    "to_sbml",
+    "to_petab",
+    "write_sbml",
+    "model_to_sbml_string",
+    "write_petab",
+    # Validators
+    "validate_sbml_doc",
+    "validate_sbml_file",
+    "validate_sbml_string",
+    "SBMLValidationError",
+]

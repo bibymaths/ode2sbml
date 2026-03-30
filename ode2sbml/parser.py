@@ -1,0 +1,343 @@
+"""
+Parser for Python ODE functions → ODEModel IR.
+
+Supports three input conventions:
+  A: scipy-style function (ast-parsed)
+  B: dict-of-formulas style
+  C: SymPy symbolic system
+"""
+from __future__ import annotations
+
+import ast
+import inspect
+import textwrap
+from typing import Any, Callable, Dict, List, Optional
+
+import sympy as sp
+
+from .model import (
+    AssignmentRule,
+    Compartment,
+    EventTrigger,
+    ODEModel,
+    Parameter,
+    RateRule,
+    Species,
+)
+
+
+# ---------------------------------------------------------------------------
+# Convention A: scipy-style function
+# ---------------------------------------------------------------------------
+
+
+class _ODEFunctionVisitor(ast.NodeVisitor):
+    """
+    Walks the AST of an ODE function body, collecting:
+      - assignments (name → expr string)
+      - the return statement list of derivative names
+    """
+
+    def __init__(self) -> None:
+        self.assignments: Dict[str, str] = {}
+        self.return_names: List[str] = []
+
+    def visit_Assign(self, node: ast.Assign) -> None:  # noqa: N802
+        if len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            name = node.targets[0].id
+            self.assignments[name] = ast.unparse(node.value)
+        # Handle tuple unpacking: x1, x2 = y  or  k1, k2 = p
+        elif len(node.targets) == 1 and isinstance(node.targets[0], ast.Tuple):
+            for i, elt in enumerate(node.targets[0].elts):
+                if isinstance(elt, ast.Name):
+                    # store as subscript reference to unpack later
+                    self.assignments[elt.id] = f"{ast.unparse(node.value)}[{i}]"
+        self.generic_visit(node)
+
+    def visit_Return(self, node: ast.Return) -> None:  # noqa: N802
+        if node.value is None:
+            return
+        val = node.value
+        # return [dx1, dx2]  or  return dx1, dx2
+        if isinstance(val, (ast.List, ast.Tuple)):
+            for elt in val.elts:
+                if isinstance(elt, ast.Name):
+                    self.return_names.append(elt.id)
+        self.generic_visit(node)
+
+
+def from_function(
+    func: Callable,
+    state_vars: List[str],
+    param_names: List[str],
+    initial_conditions: Dict[str, float],
+    parameter_values: Dict[str, float],
+    compartment: str = "cell",
+    compartment_size: float = 1.0,
+    model_id: str = "model",
+    model_name: str = "ODE Model",
+    notes: str = "",
+) -> ODEModel:
+    """
+    Parse a scipy-style ODE function into an :class:`ODEModel`.
+
+    The function must have signature ``func(t, y, p)`` or ``func(t, y)``
+    where ``y`` is the state vector and ``p`` is the parameter vector.
+    """
+    src = inspect.getsource(func)
+    src = textwrap.dedent(src)
+    tree = ast.parse(src)
+
+    func_def = next(
+        node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+    )
+    visitor = _ODEFunctionVisitor()
+    visitor.visit(func_def)
+
+    # Map y[i] → state_vars[i],  p[i] → param_names[i]
+    y_arg = func_def.args.args[1].arg  # second arg is state vector
+    p_arg = func_def.args.args[2].arg if len(func_def.args.args) > 2 else None
+
+    # Substitute y[i] and p[i] references
+    def _sub(expr: str) -> str:
+        for i, sv in enumerate(state_vars):
+            expr = expr.replace(f"{y_arg}[{i}]", sv)
+        if p_arg:
+            for i, pn in enumerate(param_names):
+                expr = expr.replace(f"{p_arg}[{i}]", pn)
+        return expr
+
+    # Build substituted assignment map
+    assignments: Dict[str, str] = {}
+    for name, expr in visitor.assignments.items():
+        assignments[name] = _sub(expr)
+
+    # Identify ODE derivatives (names in return + prefixed with 'd')
+    # Heuristic: the returned variable names are the derivatives
+    deriv_names = visitor.return_names or [f"d{sv}" for sv in state_vars]
+
+    rate_rules: List[RateRule] = []
+    assignment_rules: List[AssignmentRule] = []
+
+    for sv, dname in zip(state_vars, deriv_names):
+        if dname in assignments:
+            formula = assignments.pop(dname)
+            # Try to simplify with sympy
+            formula = _simplify_formula(formula, state_vars, param_names)
+            rate_rules.append(RateRule(variable=sv, formula=formula))
+
+    # Remaining assignments that are not state var unpackings become AssignmentRules
+    skip_prefixes = tuple(state_vars) + tuple(param_names)
+    for name, expr in assignments.items():
+        # Skip the unpack stubs (y[i], p[i] references)
+        if any(expr.startswith(f"{y_arg}[") or (p_arg and expr.startswith(f"{p_arg}["))
+               for _ in [0]):
+            continue
+        # Skip if it's just an unpack reference
+        if "[" in expr and expr.split("[")[0] in (y_arg, p_arg or ""):
+            continue
+        formula = _simplify_formula(expr, state_vars, param_names)
+        assignment_rules.append(AssignmentRule(variable=name, formula=formula))
+
+    comp = Compartment(id=compartment, size=compartment_size)
+    species_list = [
+        Species(
+            id=sv,
+            compartment=compartment,
+            initial_value=initial_conditions.get(sv, 0.0),
+        )
+        for sv in state_vars
+    ]
+    param_list = [
+        Parameter(id=pn, value=parameter_values.get(pn, 1.0))
+        for pn in param_names
+    ]
+
+    return ODEModel(
+        id=model_id,
+        name=model_name,
+        compartments=[comp],
+        species=species_list,
+        parameters=param_list,
+        rate_rules=rate_rules,
+        assignment_rules=assignment_rules,
+        notes=notes,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Convention B: dict-of-formulas style
+# ---------------------------------------------------------------------------
+
+
+def from_dict(
+    model_dict: Dict[str, Any],
+    model_id: str = "model",
+    model_name: str = "ODE Model",
+    notes: str = "",
+) -> ODEModel:
+    """
+    Parse a dict-of-formulas specification into an :class:`ODEModel`.
+
+    Expected keys:
+      - ``species``: {name: initial_value}
+      - ``parameters``: {name: value}
+      - ``odes``: {species_name: formula_string}
+      - ``compartments``: {name: size}  (optional, defaults to ``{"cell": 1.0}``)
+      - ``assignment_rules``: {name: formula_string}  (optional)
+      - ``events``: list of {trigger, assignments, delay}  (optional)
+    """
+    species_init: Dict[str, float] = model_dict.get("species", {})
+    param_vals: Dict[str, float] = model_dict.get("parameters", {})
+    odes: Dict[str, str] = model_dict.get("odes", {})
+    comps_raw: Dict[str, float] = model_dict.get("compartments", {"cell": 1.0})
+    ar_raw: Dict[str, str] = model_dict.get("assignment_rules", {})
+    ev_raw: List[Dict] = model_dict.get("events", [])
+
+    state_ids = list(species_init.keys())
+    param_ids = list(param_vals.keys())
+
+    compartments = [Compartment(id=cid, size=sz) for cid, sz in comps_raw.items()]
+    default_comp = list(comps_raw.keys())[0] if comps_raw else "cell"
+
+    species_list = [
+        Species(id=sid, compartment=default_comp, initial_value=iv)
+        for sid, iv in species_init.items()
+    ]
+    param_list = [
+        Parameter(id=pid, value=pv) for pid, pv in param_vals.items()
+    ]
+    rate_rules = [
+        RateRule(
+            variable=sid,
+            formula=_simplify_formula(formula, state_ids, param_ids),
+        )
+        for sid, formula in odes.items()
+    ]
+    assignment_rules = [
+        AssignmentRule(
+            variable=name,
+            formula=_simplify_formula(formula, state_ids, param_ids),
+        )
+        for name, formula in ar_raw.items()
+    ]
+    events = [
+        EventTrigger(
+            trigger_formula=ev.get("trigger", "false"),
+            assignments=ev.get("assignments", {}),
+            delay=ev.get("delay", 0.0),
+        )
+        for ev in ev_raw
+    ]
+
+    return ODEModel(
+        id=model_id,
+        name=model_name,
+        compartments=compartments,
+        species=species_list,
+        parameters=param_list,
+        rate_rules=rate_rules,
+        assignment_rules=assignment_rules,
+        events=events,
+        notes=notes,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Convention C: SymPy symbolic system
+# ---------------------------------------------------------------------------
+
+
+def from_sympy(
+    odes: Dict[sp.Symbol, sp.Expr],
+    params: Dict[sp.Symbol, float],
+    inits: Dict[sp.Symbol, float],
+    compartment: str = "cell",
+    compartment_size: float = 1.0,
+    model_id: str = "model",
+    model_name: str = "ODE Model",
+    assignment_rules: Optional[Dict[sp.Symbol, sp.Expr]] = None,
+    events: Optional[List[EventTrigger]] = None,
+    notes: str = "",
+) -> ODEModel:
+    """
+    Parse a SymPy symbolic ODE system into an :class:`ODEModel`.
+
+    Parameters
+    ----------
+    odes:
+        Mapping from species symbol to its rate expression.
+    params:
+        Mapping from parameter symbol to its nominal value.
+    inits:
+        Mapping from species symbol to initial condition.
+    """
+    state_syms = list(odes.keys())
+    param_syms = list(params.keys())
+
+    comp = Compartment(id=compartment, size=compartment_size)
+    species_list = [
+        Species(
+            id=str(sym),
+            compartment=compartment,
+            initial_value=float(inits.get(sym, 0.0)),
+        )
+        for sym in state_syms
+    ]
+    param_list = [
+        Parameter(id=str(sym), value=float(val))
+        for sym, val in params.items()
+    ]
+    rate_rules = [
+        RateRule(variable=str(sym), formula=str(expr))
+        for sym, expr in odes.items()
+    ]
+    ar_list: List[AssignmentRule] = []
+    if assignment_rules:
+        ar_list = [
+            AssignmentRule(variable=str(sym), formula=str(expr))
+            for sym, expr in assignment_rules.items()
+        ]
+
+    return ODEModel(
+        id=model_id,
+        name=model_name,
+        compartments=[comp],
+        species=species_list,
+        parameters=param_list,
+        rate_rules=rate_rules,
+        assignment_rules=ar_list,
+        events=events or [],
+        notes=notes,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Internal helpers
+# ---------------------------------------------------------------------------
+
+
+def _simplify_formula(
+    formula: str,
+    state_vars: List[str],
+    param_names: List[str],
+) -> str:
+    """
+    Sympify ``formula`` and return the simplified string.
+
+    Falls back to the original string if SymPy cannot parse it.
+    """
+    try:
+        import re as _re
+        ident_re = _re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\b")
+        func_call_re = _re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+        all_identifiers = set(ident_re.findall(formula))
+        function_calls = set(func_call_re.findall(formula))
+        locals_dict = {
+            name: sp.Symbol(name)
+            for name in all_identifiers - function_calls
+        }
+        expr = sp.sympify(formula, locals=locals_dict)
+        return str(expr)
+    except Exception:
+        return formula
