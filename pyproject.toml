@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Convert Python ODE systems to SBML (Level 3 Version 2) and PEtab bundles"
 readme = "README.md"
 license = {file = "LICENSE"}
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [
     {name = "ode2sbml contributors"}
 ]
@@ -34,6 +34,8 @@ dependencies = [
     "numpy>=1.24",
     "pydantic>=2.0",
     "pandas>=1.5",
+    "pytest>=9.0.2",
+    "pytest-cov>=7.1.0",
 ]
 
 [project.optional-dependencies]

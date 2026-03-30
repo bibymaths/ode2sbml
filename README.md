@@ -3,7 +3,7 @@
 **Convert Python ODE systems to SBML (Level 3 Version 2) and PEtab bundles.**
 
 [![CI](https://github.com/bibymaths/ode2sbml/actions/workflows/ci.yml/badge.svg)](https://github.com/bibymaths/ode2sbml/actions/workflows/ci.yml)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 `ode2sbml` is a Python package that converts ordinary differential equation (ODE) systems
