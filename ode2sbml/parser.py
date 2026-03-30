@@ -73,6 +73,7 @@ def from_function(
     param_names: List[str],
     initial_conditions: Dict[str, float],
     parameter_values: Dict[str, float],
+    parameter_units: Optional[Dict[str, str]] = None,
     compartment: str = "cell",
     compartment_size: float = 1.0,
     model_id: str = "model",
@@ -158,8 +159,11 @@ def from_function(
         )
         for sv in state_vars
     ]
+
+    _punits = parameter_units or {}
     param_list = [
-        Parameter(id=pn, value=parameter_values.get(pn, 1.0))
+        Parameter(id=pn, value=parameter_values.get(pn, 1.0),
+                  units=_punits.get(pn, "dimensionless"))
         for pn in param_names
     ]
 
@@ -214,8 +218,10 @@ def from_dict(
         Species(id=sid, compartment=default_comp, initial_value=iv)
         for sid, iv in species_init.items()
     ]
+    _punits: Dict[str, str] = model_dict.get("parameter_units", {})  # ← ADD
     param_list = [
-        Parameter(id=pid, value=pv) for pid, pv in param_vals.items()
+        Parameter(id=pid, value=pv, units=_punits.get(pid, "dimensionless"))
+        for pid, pv in param_vals.items()
     ]
     rate_rules = [
         RateRule(
@@ -264,6 +270,8 @@ def from_sympy(
     inits: Dict[sp.Symbol, float],
     compartment: str = "cell",
     compartment_size: float = 1.0,
+    species_units: Optional[Dict[str, str]] = None,
+    parameter_units: Optional[Dict[str, str]] = None,
     model_id: str = "model",
     model_name: str = "ODE Model",
     assignment_rules: Optional[Dict[sp.Symbol, sp.Expr]] = None,
@@ -282,8 +290,10 @@ def from_sympy(
     inits:
         Mapping from species symbol to initial condition.
     """
+    parameter_units = parameter_units or {}
+    species_units = species_units or {}
+
     state_syms = list(odes.keys())
-    param_syms = list(params.keys())
 
     comp = Compartment(id=compartment, size=compartment_size)
     species_list = [
@@ -291,11 +301,16 @@ def from_sympy(
             id=str(sym),
             compartment=compartment,
             initial_value=float(inits.get(sym, 0.0)),
+            units=species_units.get(str(sym), "substance"),
         )
         for sym in state_syms
     ]
     param_list = [
-        Parameter(id=str(sym), value=float(val))
+        Parameter(
+            id=str(sym),
+            value=float(val),
+            units=parameter_units.get(str(sym), "dimensionless"),
+        )
         for sym, val in params.items()
     ]
     rate_rules = [

@@ -1,7 +1,7 @@
 import libsbml
 
 reader = libsbml.SBMLReader()
-doc = reader.readSBMLFromFile("../lv.xml")
+doc = reader.readSBMLFromFile("../sir.xml")
 
 doc.checkInternalConsistency()
 doc.checkConsistency()

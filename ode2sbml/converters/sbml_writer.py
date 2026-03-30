@@ -50,6 +50,13 @@ _UNIT_DEFS = {
         {"kind": libsbml.UNIT_KIND_MOLE, "exponent": 1, "scale": 0, "multiplier": 1.0},
         {"kind": libsbml.UNIT_KIND_SECOND, "exponent": -1, "scale": 0, "multiplier": 1.0},
     ],
+    "per_second": [
+        {"kind": libsbml.UNIT_KIND_SECOND, "exponent": -1, "scale": 0, "multiplier": 1.0}
+    ],
+    "per_mole_per_second": [
+        {"kind": libsbml.UNIT_KIND_MOLE, "exponent": -1, "scale": 0, "multiplier": 1.0},
+        {"kind": libsbml.UNIT_KIND_SECOND, "exponent": -1, "scale": 0, "multiplier": 1.0},
+    ],
 }
 
 

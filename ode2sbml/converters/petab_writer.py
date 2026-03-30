@@ -142,6 +142,7 @@ def write_petab(
         parameter_file="parameters.tsv",
         observable_files=["observables.tsv"],
         yaml_file=yaml_file,
+        relative_paths=False
     )
 
     return yaml_file

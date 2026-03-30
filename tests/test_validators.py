@@ -10,7 +10,7 @@ from ode2sbml.validators.sbml_validator import (
 
 _VALID_SBML = """\
 <?xml version="1.0" encoding="UTF-8"?>
-<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+<sbml xmlns="http://sbml.org/documents/specifications/level-3/version-2/core/" level="3" version="2">
   <model id="m1" name="m1" timeUnits="second" substanceUnits="mole" volumeUnits="litre"
          extentUnits="mole" lengthUnits="metre" areaUnits="dimensionless">
     <listOfUnitDefinitions>
