@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ode2sbml"
+version = "0.1.0"
+description = "Convert Python ODE systems to SBML (Level 3 Version 2) and PEtab bundles"
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.9"
+authors = [
+    {name = "ode2sbml contributors"}
+]
+keywords = ["SBML", "ODE", "systems biology", "PEtab", "model conversion"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "python-libsbml>=5.20",
+    "sympy>=1.12",
+    "sbmlmath>=0.3",
+    "petab>=0.4",
+    "click>=8.0",
+    "rich>=13.0",
+    "numpy>=1.24",
+    "pydantic>=2.0",
+    "pandas>=1.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+]
+
+[project.scripts]
+ode2sbml = "ode2sbml.cli:cli"
+
+[project.urls]
+Homepage = "https://github.com/bibymaths/ode2sbml"
+Issues = "https://github.com/bibymaths/ode2sbml/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ode2sbml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
