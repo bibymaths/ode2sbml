@@ -13,15 +13,18 @@ inits  = {x: 0.0, y: 1.0, z: 0.0}
 # Units: Lorenz is dimensionless — state vars are NOT mole
 species_units = {"x": "dimensionless", "y": "dimensionless", "z": "dimensionless"}
 
-# sigma*(dim-dim)=dim/s ✓  rho must match z units (dimensionless) ✓  b*z=dim/s ✓
-# z-equation: x*y=dim^2 vs b*z=dim/s — ONE warning on z is unavoidable by construction.
+# sigma*(dim-dim)=dim/s  rho must match z units (dimensionless)  b*z=dim/s
+# Remaining unit warnings (3 total, unavoidable by construction):
+#   y-equation: x*(rho-z) - y evaluates to dimensionless, but SBML expects per_second (1 warning)
+#   z-equation: x*y=dim^2 vs b*z=dim/s — inconsistent argument units + wrong rate units (2 warnings)
 parameter_units = {"sigma": "per_second", "rho": "dimensionless", "b": "per_second"}
 
 model_id   = "lorenz"
 model_name = "Lorenz Attractor"
 notes = (
     "Lorenz (1963) chaotic attractor. "
-    "The z-equation (dz/dt = x*y - b*z) is dimensionally inconsistent "
-    "by construction: x*y has units dim^2, b*z has dim/s. "
-    "Exactly one libsbml unit warning on variable z is expected and accepted."
+    "The Lorenz system is dimensionally inconsistent by construction. "
+    "y-equation: x*(rho-z) - y evaluates to dimensionless but rate is expected per_second (1 warning). "
+    "z-equation: x*y has units dim^2 while b*z has dim/s, causing both argument and rate unit warnings (2 warnings). "
+    "Three libsbml unit warnings total (1 on y, 2 on z) are expected and accepted."
 )
