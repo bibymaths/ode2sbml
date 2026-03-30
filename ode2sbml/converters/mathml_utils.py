@@ -13,13 +13,6 @@ from sbmlmath import SBMLMathMLPrinter, SBMLMathMLParser
 # Symbols that are not valid in SBML math
 _INVALID_PREFIXES = ("np.", "numpy.", "math.", "scipy.")
 
-# SymPy built-in names that must not be overridden with plain Symbols
-_SYMPY_BUILTINS: frozenset = frozenset(dir(sp)) | frozenset({
-    "exp", "log", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
-    "sqrt", "Abs", "Min", "Max", "Piecewise", "Heaviside", "sign",
-    "ceiling", "floor", "factorial", "gamma", "beta",
-})
-
 # Regex to strip sbml:units annotations from MathML (libsbml may reject them)
 _SBML_UNITS_RE = re.compile(r'\s+sbml:units="[^"]*"')
 _SBML_NS_RE = re.compile(r'\s+xmlns:sbml="[^"]*"')

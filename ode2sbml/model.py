@@ -6,9 +6,23 @@ serializable to/from JSON via Pydantic.
 """
 from __future__ import annotations
 
+import re
 from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field, field_validator
+
+# SBML SId: must start with letter or underscore, followed by letters, digits, underscores
+_SBML_SID_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _validate_sbml_id(v: str, field_name: str = "id") -> str:
+    """Raise ValueError if *v* is not a valid SBML SId."""
+    if not _SBML_SID_RE.match(v):
+        raise ValueError(
+            f"{field_name} '{v}' is not a valid SBML SId "
+            "(must match ^[A-Za-z_][A-Za-z0-9_]*$)."
+        )
+    return v
 
 
 class Compartment(BaseModel):
@@ -18,6 +32,11 @@ class Compartment(BaseModel):
     size: float = 1.0
     units: str = "litre"
     constant: bool = True
+
+    @field_validator("id")
+    @classmethod
+    def validate_id(cls, v: str) -> str:
+        return _validate_sbml_id(v, "Compartment id")
 
 
 class Species(BaseModel):
@@ -31,6 +50,11 @@ class Species(BaseModel):
     boundary_condition: bool = False
     constant: bool = False
 
+    @field_validator("id")
+    @classmethod
+    def validate_id(cls, v: str) -> str:
+        return _validate_sbml_id(v, "Species id")
+
 
 class Parameter(BaseModel):
     """A parameter in the SBML model."""
@@ -39,6 +63,11 @@ class Parameter(BaseModel):
     value: float
     units: str = "dimensionless"
     constant: bool = True
+
+    @field_validator("id")
+    @classmethod
+    def validate_id(cls, v: str) -> str:
+        return _validate_sbml_id(v, "Parameter id")
 
 
 class RateRule(BaseModel):
@@ -84,9 +113,7 @@ class ODEModel(BaseModel):
     @field_validator("id")
     @classmethod
     def validate_id(cls, v: str) -> str:
-        if not v.isidentifier():
-            raise ValueError(f"Model id '{v}' is not a valid SBML identifier.")
-        return v
+        return _validate_sbml_id(v, "Model id")
 
     def _collect_ids(self) -> List[str]:
         ids: List[str] = []

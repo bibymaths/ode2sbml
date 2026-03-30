@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import re
 import textwrap
 from typing import Any, Callable, Dict, List, Optional
 
@@ -98,13 +99,14 @@ def from_function(
     y_arg = func_def.args.args[1].arg  # second arg is state vector
     p_arg = func_def.args.args[2].arg if len(func_def.args.args) > 2 else None
 
-    # Substitute y[i] and p[i] references
+    # Substitute y[i] and p[i] references using exact-token regex to avoid
+    # substring collisions (e.g. y[1] being matched inside y[10]).
     def _sub(expr: str) -> str:
         for i, sv in enumerate(state_vars):
-            expr = expr.replace(f"{y_arg}[{i}]", sv)
+            expr = re.sub(rf"\b{re.escape(y_arg)}\[{i}\]", sv, expr)
         if p_arg:
             for i, pn in enumerate(param_names):
-                expr = expr.replace(f"{p_arg}[{i}]", pn)
+                expr = re.sub(rf"\b{re.escape(p_arg)}\[{i}\]", pn, expr)
         return expr
 
     # Build substituted assignment map
@@ -127,14 +129,22 @@ def from_function(
             rate_rules.append(RateRule(variable=sv, formula=formula))
 
     # Remaining assignments that are not state var unpackings become AssignmentRules
-    skip_prefixes = tuple(state_vars) + tuple(param_names)
     for name, expr in assignments.items():
-        # Skip the unpack stubs (y[i], p[i] references)
-        if any(expr.startswith(f"{y_arg}[") or (p_arg and expr.startswith(f"{p_arg}["))
-               for _ in [0]):
+        # Skip no-op/self-referential assignments that arise from tuple-unpacking
+        # after substitution, e.g. "x, y = y" → {"x": "x", "y": "y"}.
+        if expr == name:
             continue
-        # Skip if it's just an unpack reference
-        if "[" in expr and expr.split("[")[0] in (y_arg, p_arg or ""):
+        # Skip unpack stubs where the rhs is still y_arg[i] or p_arg[i]
+        if expr.startswith(f"{y_arg}["):
+            continue
+        if p_arg is not None and expr.startswith(f"{p_arg}["):
+            continue
+        # Skip any residual subscript references like "y[i]" or "p[i]"
+        if "[" in expr and expr.split("[", 1)[0] in (y_arg, p_arg or ""):
+            continue
+        # Do not create AssignmentRules for core state variables or parameters;
+        # they already participate in rate rules / parameter definitions.
+        if name in state_vars or name in param_names:
             continue
         formula = _simplify_formula(expr, state_vars, param_names)
         assignment_rules.append(AssignmentRule(variable=name, formula=formula))

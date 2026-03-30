@@ -180,10 +180,12 @@ def _add_event(model: libsbml.Model, ev: EventTrigger) -> None:
 def _set_notes(sbml_obj: libsbml.SBase, notes_text: str) -> None:
     if not notes_text:
         return
+    import xml.sax.saxutils as _saxutils
+    escaped = _saxutils.escape(notes_text)
     notes_xml = (
         "<notes>"
         "<body xmlns='http://www.w3.org/1999/xhtml'>"
-        f"<p>{notes_text}</p>"
+        f"<p>{escaped}</p>"
         "</body>"
         "</notes>"
     )

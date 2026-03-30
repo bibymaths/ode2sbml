@@ -68,9 +68,33 @@ class TestODEModel:
             )
 
     def test_invalid_model_id_raises(self):
-        with pytest.raises(ValueError, match="not a valid SBML identifier"):
+        with pytest.raises(ValueError, match="not a valid SBML SId"):
             ODEModel(
                 id="123bad",
+                name="n",
+                compartments=[Compartment(id="cell")],
+                species=[],
+                parameters=[],
+                rate_rules=[],
+            )
+
+    def test_invalid_species_id_raises(self):
+        with pytest.raises(ValueError, match="not a valid SBML SId"):
+            Species(id="123bad", compartment="cell", initial_value=0.0)
+
+    def test_invalid_compartment_id_raises(self):
+        with pytest.raises(ValueError, match="not a valid SBML SId"):
+            Compartment(id="123-bad")
+
+    def test_invalid_parameter_id_raises(self):
+        with pytest.raises(ValueError, match="not a valid SBML SId"):
+            Parameter(id="1k", value=1.0)
+
+    def test_unicode_id_raises(self):
+        """Unicode identifiers are valid Python but not valid SBML SId."""
+        with pytest.raises(ValueError, match="not a valid SBML SId"):
+            ODEModel(
+                id="modèle",
                 name="n",
                 compartments=[Compartment(id="cell")],
                 species=[],
