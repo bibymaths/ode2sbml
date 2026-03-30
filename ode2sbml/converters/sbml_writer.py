@@ -109,7 +109,7 @@ def _add_species(model: libsbml.Model, sp_ir: Species) -> None:
         f"setBoundaryCondition for {sp_ir.id}",
     )
     _check(s.setConstant(sp_ir.constant), f"setConstant for {sp_ir.id}")
-    _check(s.setSubstanceUnits("substance"), f"setSubstanceUnits for {sp_ir.id}")
+    _check(s.setSubstanceUnits(sp_ir.units), f"setSubstanceUnits for {sp_ir.id}")
 
 
 # ---------------------------------------------------------------------------

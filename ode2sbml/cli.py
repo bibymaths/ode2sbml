@@ -38,6 +38,7 @@ def _autodetect_and_convert(filepath: str, output: str, fmt: str) -> None:
     from ode2sbml import from_dict, from_function, from_sympy, to_sbml, to_petab
 
     mod = _load_module_from_file(filepath)
+    stem = Path(filepath).stem
 
     ir = None
 
@@ -56,7 +57,16 @@ def _autodetect_and_convert(filepath: str, output: str, fmt: str) -> None:
             console.print("[cyan]Detected Convention C (SymPy)[/cyan]")
             params = getattr(mod, "params", {})
             inits = getattr(mod, "inits", {})
-            ir = from_sympy(odes=odes, params=params, inits=inits)
+            ir = from_sympy(
+                odes=odes,
+                params=params,
+                inits=inits,
+                parameter_units=getattr(mod, "parameter_units", {}),
+                species_units=getattr(mod, "species_units", {}),
+                model_id=getattr(mod, "model_id", stem),
+                model_name=getattr(mod, "model_name", stem),
+                notes=getattr(mod, "notes", ""),
+            )
 
     # Convention A: function
     if ir is None:
