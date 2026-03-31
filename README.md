@@ -4,7 +4,8 @@
 
 [![CI](https://github.com/bibymaths/ode2sbml/actions/workflows/ci.yml/badge.svg)](https://github.com/bibymaths/ode2sbml/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) 
+[![PyPI](https://img.shields.io/pypi/v/ode2sbml)](https://pypi.org/project/ode2sbml/)
 
 `ode2sbml` is a Python package that converts ordinary differential equation (ODE) systems
 written in Python into valid [SBML Level 3 Version 2](https://pmc.ncbi.nlm.nih.gov/articles/PMC6167032/)

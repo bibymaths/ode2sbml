@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ode2sbml"
-version = "0.1.0"
+version = "0.1.1"
 description = "Convert Python ODE systems to SBML (Level 3 Version 2) and PEtab bundles"
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.10"
 authors = [
-    {name = "ode2sbml contributors"}
+    {name = "Abhinav Mishra", email = "mishraabhinav36@gmail.com", url = "bibymaths.github.io"},
 ]
 keywords = ["SBML", "ODE", "systems biology", "PEtab", "model conversion"]
 classifiers = [

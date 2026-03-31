@@ -1,0 +1,105 @@
+cff-version: 1.2.0
+message: >-
+  If you use ode2sbml in your research, please cite it using
+  the metadata from this file.
+title: "ode2sbml: Python ODE to SBML Exporter"
+abstract: >-
+  ode2sbml is a production-quality Python package that converts
+  any ODE system implemented in Python into a valid, simulator-compatible
+  SBML (Level 3 Version 2) file. It supports three input conventions —
+  scipy-style functions, dict-of-formulas, and pure SymPy symbolic systems —
+  and optionally exports PEtab bundles for parameter estimation workflows.
+  All math is validated through SymPy before conversion, and every exported
+  SBML file passes libsbml's consistency checker with zero errors.
+authors:
+  - family-names: Mishra
+    given-names: Abhinav
+    email: mishraabhinav36@gmail.com
+    website: "https://bibymaths.github.io"
+    orcid: https://orcid.org/0009-0005-3179-7408
+version: "0.1.1"
+date-released: "2026-03-31"
+license: MIT
+repository-code: "https://github.com/bibymaths/ode2sbml"
+url: "https://github.com/bibymaths/ode2sbml"
+keywords:
+  - SBML
+  - systems biology
+  - ODE
+  - mathematical modelling
+  - parameter estimation
+  - PEtab
+  - SymPy
+  - bioinformatics
+  - Python
+  - libsbml
+type: software
+references:
+  - type: article
+    title: >-
+      yaml2sbml: Human-readable and -writable specification of ODE models
+      and their conversion to SBML
+    authors:
+      - family-names: Müller
+        given-names: Paul F.
+      - family-names: Schmiester
+        given-names: Leonard
+      - family-names: Hasenauer
+        given-names: Jan
+      - family-names: Weindl
+        given-names: Daniel
+    journal: "Journal of Open Source Software"
+    volume: 6
+    issue: 65
+    year: 2021
+    doi: "10.21105/joss.03215"
+  - type: article
+    title: >-
+      PEtab — Interoperable specification of parameter estimation
+      problems in systems biology
+    authors:
+      - family-names: Schmiester
+        given-names: Leonard
+      - family-names: Schälte
+        given-names: Yannik
+      - family-names: Bergmann
+        given-names: Frank T.
+      - family-names: Hasenauer
+        given-names: Jan
+      - family-names: Weindl
+        given-names: Daniel
+    journal: "PLOS Computational Biology"
+    volume: 17
+    issue: 1
+    year: 2021
+    doi: "10.1371/journal.pcbi.1008646"
+  - type: article
+    title: >-
+      SBMLtoODEpy: A software program for converting SBML models
+      into ODE models in Python
+    authors:
+      - family-names: Watanabe
+        given-names: Leslie H.
+      - family-names: Myers
+        given-names: Chris J.
+    journal: "Journal of Open Source Software"
+    volume: 4
+    issue: 44
+    year: 2019
+    doi: "10.21105/joss.01643"
+  - type: article
+    title: >-
+      The Systems Biology Markup Language (SBML): Language Specification
+      for Level 3 Version 2 Core
+    authors:
+      - family-names: Hucka
+        given-names: Michael
+      - family-names: Bergmann
+        given-names: Frank T.
+      - family-names: Dräger
+        given-names: Andreas
+    journal: "Journal of Integrative Bioinformatics"
+    volume: 15
+    issue: 1
+    year: 2018
+    doi: "10.1515/jib-2017-0081"

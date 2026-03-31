@@ -1,0 +1,66 @@
+{
+  "title": "ode2sbml: Python ODE to SBML Exporter",
+  "description": "<p><strong>ode2sbml</strong> is a production-quality Python package that converts any ODE system implemented in Python into a valid, simulator-compatible SBML (Level 3 Version 2) file.</p><p>It supports three input conventions — scipy-style functions (<code>from_function</code>), dict-of-formulas (<code>from_dict</code>), and pure SymPy symbolic systems (<code>from_sympy</code>) — and optionally exports PEtab bundles for parameter estimation workflows. All math is validated through SymPy before conversion, and every exported SBML file passes libsbml's consistency checker with zero errors.</p>",
+  "upload_type": "software",
+  "license": "mit",
+  "version": "0.1.1",
+  "publication_date": "2026-03-31",
+  "language": "eng",
+  "access_right": "open",
+  "creators": [
+    {
+      "name": "Mishra, Abhinav",
+      "affiliation": "",
+      "orcid": "0009-0005-3179-7408"
+    }
+  ],
+  "keywords": [
+    "SBML",
+    "systems biology",
+    "ODE",
+    "mathematical modelling",
+    "parameter estimation",
+    "PEtab",
+    "SymPy",
+    "bioinformatics",
+    "Python",
+    "libsbml"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/bibymaths/ode2sbml",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://pypi.org/project/ode2sbml/",
+      "relation": "isIdenticalTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.21105/joss.03215",
+      "relation": "isCitedBy",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1371/journal.pcbi.1008646",
+      "relation": "isCitedBy",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.21105/joss.01643",
+      "relation": "isCitedBy",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1515/jib-2017-0081",
+      "relation": "isCitedBy",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ],
+  "notes": "Built with python-libsbml >= 5.20, sympy >= 1.12, sbmlmath >= 0.3, and petab >= 0.4. Cite the specific version DOI for reproducibility."
+}
