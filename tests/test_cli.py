@@ -1,0 +1,133 @@
+"""Tests for CLI commands using Click test runner."""
+
+from __future__ import annotations
+
+import os
+import textwrap
+
+import pytest
+from click.testing import CliRunner
+
+from ode2sbml.cli import cli
+
+_VALID_SBML = """<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="m">
+    <listOfCompartments>
+      <compartment id="c1" size="1" constant="true"/>
+    </listOfCompartments>
+  </model>
+</sbml>"""
+
+
+def _assert_cli_success(result):
+    assert result.exit_code == 0, (
+        f"exit_code={result.exit_code}\n"
+        f"output:\n{result.output}\n"
+        f"exception={result.exception!r}"
+    )
+
+
+@pytest.fixture()
+def runner():
+    return CliRunner()
+
+
+@pytest.fixture()
+def dict_model_file(tmp_path):
+    content = textwrap.dedent("""
+    model = {
+        "id": "sir",
+        "name": "SIR",
+        "odes": {"S": "-beta*S*I", "I": "beta*S*I - gamma*I", "R": "gamma*I"},
+        "parameters": {"beta": 0.3, "gamma": 0.1},
+        "initial_conditions": {"S": 0.99, "I": 0.01, "R": 0.0},
+        "compartments": {"c1": 1.0},
+    }
+    """)
+    f = tmp_path / "sir_model.py"
+    f.write_text(content)
+    return str(f)
+
+
+@pytest.fixture()
+def valid_sbml_file(tmp_path):
+    f = tmp_path / "valid.xml"
+    f.write_text(_VALID_SBML)
+    return str(f)
+
+
+class TestCLIHelp:
+    def test_root_help(self, runner):
+        result = runner.invoke(cli, ["--help"])
+        _assert_cli_success(result)
+        assert "convert" in result.output
+        assert "validate" in result.output
+
+    def test_convert_help(self, runner):
+        result = runner.invoke(cli, ["convert", "--help"])
+        _assert_cli_success(result)
+        assert "--output" in result.output or "-o" in result.output
+
+    def test_validate_help(self, runner):
+        result = runner.invoke(cli, ["validate", "--help"])
+        _assert_cli_success(result)
+
+
+class TestConvertCommand:
+    def test_convert_to_sbml(self, runner, dict_model_file, tmp_path):
+        out = str(tmp_path / "out.xml")
+        result = runner.invoke(
+            cli, ["convert", dict_model_file, "-o", out, "-f", "sbml"]
+        )
+        _assert_cli_success(result)
+        assert os.path.isfile(out)
+
+    def test_convert_default_format_is_sbml(self, runner, dict_model_file, tmp_path):
+        out = str(tmp_path / "out.xml")
+        result = runner.invoke(cli, ["convert", dict_model_file, "-o", out])
+        _assert_cli_success(result)
+        assert os.path.isfile(out)
+
+    def test_convert_no_detectable_model_exits_nonzero(self, runner, tmp_path):
+        bad = tmp_path / "no_model.py"
+        bad.write_text("x = 42\n")
+        out = str(tmp_path / "out.xml")
+        result = runner.invoke(cli, ["convert", str(bad), "-o", out])
+        assert result.exit_code != 0
+
+    def test_convert_convention_a_function(self, runner, tmp_path):
+        content = textwrap.dedent("""
+        state_vars = ["x", "y"]
+        param_names = ["a", "b"]
+        initial_conditions = {"x": 1.0, "y": 1.0}
+        parameter_values = {"a": 0.5, "b": 0.1}
+
+        def model(t, y, a, b):
+            x, y_ = y
+            dxdt = a * x
+            dydt = -b * y_
+            return [dxdt, dydt]
+        """)
+        f = tmp_path / "conv_a.py"
+        f.write_text(content)
+        out = str(tmp_path / "out.xml")
+        result = runner.invoke(cli, ["convert", str(f), "-o", out, "-f", "sbml"])
+        _assert_cli_success(result)
+
+
+class TestValidateCommand:
+    def test_validate_valid_file(self, runner, valid_sbml_file):
+        result = runner.invoke(cli, ["validate", valid_sbml_file])
+        _assert_cli_success(result)
+        assert "valid" in result.output.lower() or "0 issues" in result.output
+
+    def test_validate_invalid_file(self, runner, tmp_path):
+        f = tmp_path / "bad.xml"
+        f.write_text("<not_sbml/>")
+        result = runner.invoke(cli, ["validate", str(f)])
+        assert result.exit_code == 1
+
+    def test_validate_file_with_warnings(self, runner, valid_sbml_file):
+        result = runner.invoke(cli, ["validate", valid_sbml_file])
+        _assert_cli_success(result)

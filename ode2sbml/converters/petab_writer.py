@@ -51,6 +51,11 @@ def write_petab(
     write_sbml(ir, sbml_path)
 
     # 2. Parameters table
+    #    Guard: petab.write_parameter_df rejects an empty DataFrame because
+    #    it tries to set 'parameterId' as the index and raises KeyError when
+    #    the column does not exist.  Skip entirely when there are no parameters
+    #    and pass parameter_file=None to create_problem_yaml below.
+    parameters_file: Optional[str] = None
     param_rows = []
     for p in ir.parameters:
         param_rows.append(
@@ -68,11 +73,10 @@ def write_petab(
                 petab.OBJECTIVE_PRIOR_PARAMETERS: "",
             }
         )
-    parameters_df = pd.DataFrame(param_rows)
-    if not parameters_df.empty:
-        parameters_df = parameters_df.set_index(petab.PARAMETER_ID)
-    parameters_file = os.path.join(outdir, "parameters.tsv")
-    petab.write_parameter_df(parameters_df, parameters_file)
+    if param_rows:
+        parameters_df = pd.DataFrame(param_rows).set_index(petab.PARAMETER_ID)
+        parameters_file = os.path.join(outdir, "parameters.tsv")
+        petab.write_parameter_df(parameters_df, parameters_file)
 
     # 3. Conditions table
     if conditions:
@@ -142,7 +146,7 @@ def write_petab(
         sbml_files=[sbml_filename],
         condition_files=["conditions.tsv"],
         measurement_files=["measurements.tsv"],
-        parameter_file="parameters.tsv",
+        parameter_file="parameters.tsv" if parameters_file else None,
         observable_files=["observables.tsv"],
         yaml_file=yaml_file,
         relative_paths=False,

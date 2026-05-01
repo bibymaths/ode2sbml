@@ -43,6 +43,13 @@ ode2sbml = "ode2sbml.cli:cli"
 Homepage = "https://github.com/bibymaths/ode2sbml"
 Issues = "https://github.com/bibymaths/ode2sbml/issues"
 
+[tool.hatch.build]
+include = [
+    "docs/assets/logo.png",
+    "README.md",
+    "LICENSE",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["ode2sbml"]
 
@@ -63,4 +70,19 @@ dev = [
     "pytest>=9.0.2",
     "pytest-cov>=7.1.0",
     "ruff>=0.15.12",
+]
+docs = [
+    "mkdocs>=1.4.2",
+    "mkdocstrings[python]>=0.24.0",
+    "mkdocs-material>=9.0.0",
+    "mkdocs-autorefs>=0.1.0",
+]
+all = [
+    "pytest>=9.0.2",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.15.12",
+    "mkdocs>=1.4.2",
+    "mkdocstrings[python]>=0.24.0",
+    "mkdocs-material>=9.0.0",
+    "mkdocs-autorefs>=0.1.0",
 ]

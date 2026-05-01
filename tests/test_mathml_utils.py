@@ -46,12 +46,10 @@ class TestFormulaToAstnode:
 
 class TestMathMLRoundTrip:
     def test_sympy_to_astnode_roundtrip(self):
-        """SymPy expr → ASTNode → back to SymPy should preserve structure."""
         x, k = sp.symbols("x k")
         expr = -k * x
         node = sympy_to_astnode(expr)
         assert node is not None
-        # Check the MathML is valid
         mathml = libsbml.writeMathMLToString(node)
         assert "math" in mathml
 
@@ -66,7 +64,6 @@ class TestMathMLRoundTrip:
         assert len(mathml) > 0
 
     def test_piecewise_expression(self):
-        """Piecewise expressions should convert without error."""
         x = sp.Symbol("x")
         expr = sp.Piecewise((1, x >= 0), (0, True))
         node = sympy_to_astnode(expr)
@@ -87,5 +84,4 @@ class TestInvalidSymbols:
             _check_for_invalid_symbols("math.log(x)")
 
     def test_clean_formula_passes(self):
-        # Should not raise
         _check_for_invalid_symbols("k * x - gamma * x * y")

@@ -5,7 +5,6 @@ CLI for ode2sbml: convert Python ODE models to SBML or PEtab bundles.
 from __future__ import annotations
 
 import importlib.util
-import sys
 from pathlib import Path
 
 import click
@@ -129,9 +128,10 @@ def convert_cmd(input_file: str, output: str, fmt: str) -> None:
     """Convert INPUT_FILE (Python ODE model) to SBML or PEtab."""
     try:
         _autodetect_and_convert(input_file, output, fmt)
+    except click.ClickException:
+        raise
     except Exception as exc:
-        console.print(f"[red]Error:[/red] {exc}")
-        sys.exit(1)
+        raise click.ClickException(str(exc)) from exc
 
 
 @cli.command("validate")
@@ -143,8 +143,7 @@ def validate_cmd(sbml_file: str) -> None:
     try:
         msgs = validate_sbml_file(sbml_file, raise_on_error=False)
     except Exception as exc:
-        console.print(f"[red]Error reading file:[/red] {exc}")
-        sys.exit(1)
+        raise click.ClickException(f"Error reading file: {exc}") from exc
 
     if not msgs:
         console.print(f"[green]✓ {sbml_file} is valid SBML (0 issues).[/green]")
@@ -164,7 +163,7 @@ def validate_cmd(sbml_file: str) -> None:
 
     console.print(table)
     if has_error:
-        sys.exit(1)
+        raise click.ClickException("SBML validation reported errors.")
 
 
 if __name__ == "__main__":

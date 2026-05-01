@@ -1,4 +1,6 @@
-# ode2sbml
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bibymaths/ode2sbml/main/docs/assets/logo.png" width="200">
+</p>
 
 **Convert Python ODE systems to SBML (Level 3 Version 2) and PEtab bundles.**
 
