@@ -1,26 +1,32 @@
-# Changelog
+## [0.1.2] - 2026-05-01
 
-All notable changes to this project will be documented in this file.
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+### 🎨 Styling
 
-## [0.1.0] - 2024-01-01
+- Format code for consistency and readability; add missing newlines
 
-### Added
-- Initial release of `ode2sbml`.
-- Three input conventions for ODE systems:
-  - Convention A: scipy-style Python function (`from_function`)
-  - Convention B: dict-of-formulas (`from_dict`)
-  - Convention C: SymPy symbolic system (`from_sympy`)
-- SBML Level 3 Version 2 writer using `python-libsbml`.
-- Full MathML conversion pipeline via `sbmlmath` (SymPy ↔ SBML-MathML).
-- SBML consistency validation via `libsbml`.
-- PEtab v1 bundle export (`to_petab`) including:
-  - `model.xml`, `parameters.tsv`, `conditions.tsv`,
-    `observables.tsv`, `measurements.tsv`, `petab_problem.yaml`.
-- Pydantic v2-based `ODEModel` IR with JSON serialisation.
-- Click CLI (`ode2sbml convert` / `ode2sbml validate`) with Rich output.
-- Support for `AssignmentRule` (algebraic intermediates).
-- Support for `EventTrigger` (pulse dosing, threshold crossings).
-- Standard SBML unit definitions (time, substance, volume, concentration, rate).
-- pytest test suite covering model IR, SBML writer, MathML utils, and validators.
-- GitHub Actions CI on Python 3.9, 3.10, 3.11, 3.12.
+### 🧪 Testing
+
+- Add unit tests for annotations, CLI, MathML utilities, and PEtab writer
+
+### ⚙️ Miscellaneous Tasks
+
+- Update CI workflow, add coverage badge, and bump version to 0.1.2
+## [0.1.1] - 2026-03-31
+
+### ⚙️ Miscellaneous Tasks
+
+- Add citation metadata files, PyPI publish workflow, and PyPI badge; bump version to 0.1.1
+## [0.1.0] - 2026-03-31
+
+### 🚀 Features
+
+- Implement complete ode2sbml package
+
+### 🐛 Bug Fixes
+
+- Address PR review comments — SId validation, XML escaping, pandas dep, regex _sub, spurious AR filter, Convention A tests
+
+### ⚙️ Miscellaneous Tasks
+
+- Update Python version requirements and CI configuration; add validation script
+- Add unit handling for model parameters and species
