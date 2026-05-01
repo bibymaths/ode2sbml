@@ -1,3 +1,10 @@
+## [0.1.3] - 2026-05-01
+
+### ⚙️ Miscellaneous Tasks
+
+- Add git-cliff config for changelog generation
+- Update coverage badge [skip ci]
+- Update release pipeline, improve asset inclusion, and bump version to 0.1.3
 ## [0.1.2] - 2026-05-01
 
 ### 🎨 Styling
