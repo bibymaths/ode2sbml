@@ -1,6 +1,6 @@
 """Tests for the parser (all three conventions)."""
+
 import pytest
-import sympy as sp
 
 import ode2sbml
 from ode2sbml.model import ODEModel
@@ -21,6 +21,7 @@ def _lv_func_model() -> ODEModel:
         initial_conditions,
         parameter_values,
     )
+
     return ode2sbml.from_function(
         func=model_func,
         state_vars=state_vars,
@@ -128,11 +129,13 @@ class TestConventionA:
 class TestConventionB:
     def test_sir_species(self):
         from tests.fixtures.sir_model import model
+
         m = ode2sbml.from_dict(model, model_id="sir", model_name="SIR")
         assert set(m.get_species_ids()) == {"S", "I", "R"}
 
     def test_sir_rate_rules(self):
         from tests.fixtures.sir_model import model
+
         m = ode2sbml.from_dict(model, model_id="sir", model_name="SIR")
         assert len(m.rate_rules) == 3
 
@@ -169,15 +172,18 @@ class TestConventionB:
 class TestConventionC:
     def test_lorenz_species(self):
         from tests.fixtures.lorenz import odes, params, inits
+
         m = ode2sbml.from_sympy(odes, params, inits, model_id="lorenz", model_name="L")
         assert len(m.species) == 3
 
     def test_lorenz_params(self):
         from tests.fixtures.lorenz import odes, params, inits
+
         m = ode2sbml.from_sympy(odes, params, inits, model_id="lorenz", model_name="L")
         assert len(m.parameters) == 3
 
     def test_lorenz_rate_rules(self):
         from tests.fixtures.lorenz import odes, params, inits
+
         m = ode2sbml.from_sympy(odes, params, inits, model_id="lorenz", model_name="L")
         assert len(m.rate_rules) == 3

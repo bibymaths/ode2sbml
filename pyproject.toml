@@ -10,7 +10,7 @@ readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.10"
 authors = [
-    {name = "Abhinav Mishra", email = "mishraabhinav36@gmail.com", url = "bibymaths.github.io"},
+    {name = "Abhinav Mishra", email = "mishraabhinav36@gmail.com", url = "https://bibymaths.github.io"},
 ]
 keywords = ["SBML", "ODE", "systems biology", "PEtab", "model conversion"]
 classifiers = [
@@ -34,13 +34,6 @@ dependencies = [
     "numpy>=1.24",
     "pydantic>=2.0",
     "pandas>=1.5",
-    "pytest>=9.0.2",
-    "pytest-cov>=7.1.0",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=7.0",
 ]
 
 [project.scripts]
@@ -58,3 +51,16 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
+addopts = [
+  "--cov=ode2sbml",
+  "--cov-report=term-missing",
+  "--cov-report=xml:coverage.xml",
+  "--cov-fail-under=70",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.0.2",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.15.12",
+]

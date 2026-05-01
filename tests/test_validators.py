@@ -1,4 +1,5 @@
 """Tests for SBML validators."""
+
 import pytest
 
 from ode2sbml.validators.sbml_validator import (

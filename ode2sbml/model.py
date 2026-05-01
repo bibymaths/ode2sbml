@@ -4,10 +4,11 @@ ODEModel intermediate representation (IR).
 All dataclasses here serve as the language-agnostic IR for ODE systems,
 serializable to/from JSON via Pydantic.
 """
+
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from pydantic import BaseModel, Field, field_validator
 

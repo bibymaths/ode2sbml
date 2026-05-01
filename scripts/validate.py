@@ -4,6 +4,7 @@ Validate an SBML file using libsbml consistency checks.
 Usage:
     python scripts/validate.py <sbml_file>
 """
+
 import sys
 import libsbml
 

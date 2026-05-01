@@ -1,4 +1,5 @@
 """Tests for MathML utilities."""
+
 import pytest
 import sympy as sp
 import libsbml

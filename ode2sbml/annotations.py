@@ -1,6 +1,7 @@
 """
 Annotations utilities: SBO terms, MIRIAM URIs.
 """
+
 from __future__ import annotations
 
 import libsbml

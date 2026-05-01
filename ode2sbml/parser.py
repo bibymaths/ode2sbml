@@ -6,6 +6,7 @@ Supports three input conventions:
   B: dict-of-formulas style
   C: SymPy symbolic system
 """
+
 from __future__ import annotations
 
 import ast
@@ -162,8 +163,11 @@ def from_function(
 
     _punits = parameter_units or {}
     param_list = [
-        Parameter(id=pn, value=parameter_values.get(pn, 1.0),
-                  units=_punits.get(pn, "dimensionless"))
+        Parameter(
+            id=pn,
+            value=parameter_values.get(pn, 1.0),
+            units=_punits.get(pn, "dimensionless"),
+        )
         for pn in param_names
     ]
 
@@ -314,8 +318,7 @@ def from_sympy(
         for sym, val in params.items()
     ]
     rate_rules = [
-        RateRule(variable=str(sym), formula=str(expr))
-        for sym, expr in odes.items()
+        RateRule(variable=str(sym), formula=str(expr)) for sym, expr in odes.items()
     ]
     ar_list: List[AssignmentRule] = []
     if assignment_rules:
@@ -354,13 +357,13 @@ def _simplify_formula(
     """
     try:
         import re as _re
+
         ident_re = _re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\b")
         func_call_re = _re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
         all_identifiers = set(ident_re.findall(formula))
         function_calls = set(func_call_re.findall(formula))
         locals_dict = {
-            name: sp.Symbol(name)
-            for name in all_identifiers - function_calls
+            name: sp.Symbol(name) for name in all_identifiers - function_calls
         }
         expr = sp.sympify(formula, locals=locals_dict)
         return str(expr)

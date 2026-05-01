@@ -1,13 +1,12 @@
 """
 CLI for ode2sbml: convert Python ODE models to SBML or PEtab bundles.
 """
+
 from __future__ import annotations
 
 import importlib.util
-import os
 import sys
 from pathlib import Path
-from typing import Optional
 
 import click
 from rich.console import Console
@@ -52,6 +51,7 @@ def _autodetect_and_convert(filepath: str, output: str, fmt: str) -> None:
     # Convention C: SymPy odes dict
     if ir is None and hasattr(mod, "odes") and isinstance(getattr(mod, "odes"), dict):
         import sympy as sp
+
         odes = mod.odes
         if odes and isinstance(list(odes.keys())[0], sp.Basic):
             console.print("[cyan]Detected Convention C (SymPy)[/cyan]")
@@ -72,7 +72,9 @@ def _autodetect_and_convert(filepath: str, output: str, fmt: str) -> None:
     if ir is None:
         for fname in ("model", "ode", "f", "rhs"):
             if hasattr(mod, fname) and callable(getattr(mod, fname)):
-                console.print(f"[cyan]Detected Convention A (function '{fname}')[/cyan]")
+                console.print(
+                    f"[cyan]Detected Convention A (function '{fname}')[/cyan]"
+                )
                 func = getattr(mod, fname)
                 state_vars = getattr(mod, "state_vars", [])
                 param_names = getattr(mod, "param_names", [])
@@ -136,7 +138,7 @@ def convert_cmd(input_file: str, output: str, fmt: str) -> None:
 @click.argument("sbml_file", type=click.Path(exists=True))
 def validate_cmd(sbml_file: str) -> None:
     """Validate an SBML XML file."""
-    from ode2sbml.validators.sbml_validator import validate_sbml_file, SBMLValidationError
+    from ode2sbml.validators.sbml_validator import validate_sbml_file
 
     try:
         msgs = validate_sbml_file(sbml_file, raise_on_error=False)

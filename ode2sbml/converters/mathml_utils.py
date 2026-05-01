@@ -1,10 +1,10 @@
 """
 MathML utilities: SymPy ↔ SBML-MathML conversion via sbmlmath.
 """
+
 from __future__ import annotations
 
 import re
-from typing import List, Optional
 
 import libsbml
 import sympy as sp
@@ -46,10 +46,7 @@ def _sympify_formula(formula: str) -> sp.Expr:
     function_calls = set(func_call_re.findall(formula))
 
     # Only create Symbol locals for names not used as function calls
-    locals_dict = {
-        name: sp.Symbol(name)
-        for name in all_identifiers - function_calls
-    }
+    locals_dict = {name: sp.Symbol(name) for name in all_identifiers - function_calls}
     return sp.sympify(formula, locals=locals_dict)
 
 
@@ -63,9 +60,7 @@ def _clean_mathml(mathml_str: str) -> str:
     has_math_tag = "<math" in stripped
     if not has_math_tag:
         mathml_str = (
-            '<math xmlns="http://www.w3.org/1998/Math/MathML">'
-            f"{stripped}"
-            "</math>"
+            f'<math xmlns="http://www.w3.org/1998/Math/MathML">{stripped}</math>'
         )
     return mathml_str
 
@@ -111,9 +106,7 @@ def sympy_to_astnode(expr: sp.Expr) -> libsbml.ASTNode:
     formula_str = str(expr)
     node = libsbml.parseL3Formula(formula_str)
     if node is None:
-        raise ValueError(
-            f"Cannot convert expression '{expr}' to libsbml ASTNode."
-        )
+        raise ValueError(f"Cannot convert expression '{expr}' to libsbml ASTNode.")
     return node
 
 

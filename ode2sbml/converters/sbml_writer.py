@@ -1,14 +1,22 @@
 """
 SBML writer: ODEModel IR → libsbml → .xml (SBML Level 3 Version 2).
 """
+
 from __future__ import annotations
 
 import os
-from typing import Optional
 
 import libsbml
 
-from ..model import AssignmentRule, Compartment, EventTrigger, ODEModel, Parameter, RateRule, Species
+from ..model import (
+    AssignmentRule,
+    Compartment,
+    EventTrigger,
+    ODEModel,
+    Parameter,
+    RateRule,
+    Species,
+)
 from .mathml_utils import formula_to_astnode
 
 
@@ -44,18 +52,38 @@ _UNIT_DEFS = {
     ],
     "concentration": [
         {"kind": libsbml.UNIT_KIND_MOLE, "exponent": 1, "scale": 0, "multiplier": 1.0},
-        {"kind": libsbml.UNIT_KIND_LITRE, "exponent": -1, "scale": 0, "multiplier": 1.0},
+        {
+            "kind": libsbml.UNIT_KIND_LITRE,
+            "exponent": -1,
+            "scale": 0,
+            "multiplier": 1.0,
+        },
     ],
     "rate": [
         {"kind": libsbml.UNIT_KIND_MOLE, "exponent": 1, "scale": 0, "multiplier": 1.0},
-        {"kind": libsbml.UNIT_KIND_SECOND, "exponent": -1, "scale": 0, "multiplier": 1.0},
+        {
+            "kind": libsbml.UNIT_KIND_SECOND,
+            "exponent": -1,
+            "scale": 0,
+            "multiplier": 1.0,
+        },
     ],
     "per_second": [
-        {"kind": libsbml.UNIT_KIND_SECOND, "exponent": -1, "scale": 0, "multiplier": 1.0}
+        {
+            "kind": libsbml.UNIT_KIND_SECOND,
+            "exponent": -1,
+            "scale": 0,
+            "multiplier": 1.0,
+        }
     ],
     "per_mole_per_second": [
         {"kind": libsbml.UNIT_KIND_MOLE, "exponent": -1, "scale": 0, "multiplier": 1.0},
-        {"kind": libsbml.UNIT_KIND_SECOND, "exponent": -1, "scale": 0, "multiplier": 1.0},
+        {
+            "kind": libsbml.UNIT_KIND_SECOND,
+            "exponent": -1,
+            "scale": 0,
+            "multiplier": 1.0,
+        },
     ],
 }
 
@@ -194,6 +222,7 @@ def _set_notes(sbml_obj: libsbml.SBase, notes_text: str) -> None:
     if not notes_text:
         return
     import xml.sax.saxutils as _saxutils
+
     escaped = _saxutils.escape(notes_text)
     notes_xml = (
         "<notes>"

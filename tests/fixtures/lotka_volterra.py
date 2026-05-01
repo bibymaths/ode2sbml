@@ -9,7 +9,7 @@ model = {
     "parameters": {"alpha": 1.1, "beta": 0.4, "delta": 0.1, "gamma": 0.4},
     "parameter_units": {
         "alpha": "per_second",
-        "beta":  "per_mole_per_second",
+        "beta": "per_mole_per_second",
         "delta": "per_mole_per_second",
         "gamma": "per_second",
     },
@@ -27,7 +27,7 @@ initial_conditions = {"x": 10.0, "y": 5.0}
 parameter_values = {"alpha": 1.1, "beta": 0.4, "delta": 0.1, "gamma": 0.4}
 parameter_units = {
     "alpha": "per_second",
-    "beta":  "per_mole_per_second",
+    "beta": "per_mole_per_second",
     "delta": "per_mole_per_second",
     "gamma": "per_second",
 }

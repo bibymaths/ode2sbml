@@ -2,9 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main, "copilot/**"]
-  pull_request:
-    branches: [main]
+    tags:
+      - "v*.*.*"
 
 jobs:
   test:
@@ -32,3 +31,4 @@ jobs:
       - name: Run tests
         run: |
           python -m pytest tests/ -v --tb=short
+          python -m pytest tests/ -v --tb=short --cov=src --cov-report=xml

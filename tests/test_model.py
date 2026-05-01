@@ -1,5 +1,5 @@
 """Tests for ODEModel IR."""
-import json
+
 import pytest
 
 from ode2sbml.model import (

@@ -1,6 +1,7 @@
 """
 PEtab bundle writer: ODEModel IR → PEtab v1 bundle.
 """
+
 from __future__ import annotations
 
 import os
@@ -77,7 +78,9 @@ def write_petab(
     if conditions:
         cond_df = pd.DataFrame(conditions)
         if petab.CONDITION_ID not in cond_df.columns:
-            cond_df.insert(0, petab.CONDITION_ID, [f"cond_{i}" for i in range(len(cond_df))])
+            cond_df.insert(
+                0, petab.CONDITION_ID, [f"cond_{i}" for i in range(len(cond_df))]
+            )
     else:
         cond_df = pd.DataFrame({petab.CONDITION_ID: ["default_condition"]})
     if petab.CONDITION_ID in cond_df.columns:
@@ -142,7 +145,7 @@ def write_petab(
         parameter_file="parameters.tsv",
         observable_files=["observables.tsv"],
         yaml_file=yaml_file,
-        relative_paths=False
+        relative_paths=False,
     )
 
     return yaml_file
