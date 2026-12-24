@@ -50,10 +50,12 @@ def test_python_blocks_run(page, tmp_path, monkeypatch):
     for i, code in enumerate(_blocks(page, "python")):
         if "import roadrunner" in code and importlib.util.find_spec("roadrunner") is None:
             continue
-        if "petab.v2" in code and importlib.util.find_spec("petab.v2") is None:
-            continue
+        if ("petab.v2" in code or 'version="2"' in code) and not _petab_v2_usable():
+            continue  # PEtab v2 needs the [petab2] extra (petab >= 0.10, DEC-021)
         with warnings.catch_warnings():
             warnings.simplefilter("error", Warning if page in NO_WARNINGS else DeprecationWarning)
+            # SymPy 1.12 (the floor) warns from inside mpmath >= 1.4 when it is imported; not our API
+            warnings.filterwarnings("ignore", category=DeprecationWarning, module=r"mpmath(\.|$)")
             src = tmp_path / f"_block{i}.py"  # a real file, so inspect.getsource works (Convention A)
             src.write_text(code)
             exec(compile(code, str(src), "exec"), ns)  # noqa: S102 - the repository's own docs
@@ -75,6 +77,17 @@ def _cli_blocks(page: str) -> list[str]:
 
 
 # Tutorials only: cli.md shows syntax with placeholders (INPUT_FILE, path/to/model.py).
+def _petab_v2_usable() -> bool:
+    """Whether ode2sbml can write PEtab v2 here, by its own requirement (not merely `petab.v2` existing)."""
+    from ode2sbml.converters import _petab_v2
+
+    try:
+        _petab_v2._import_v2()
+    except ImportError:
+        return False
+    return True
+
+
 @pytest.mark.parametrize("page", [p for p in PAGES if p.startswith("docs/tutorials/") and _cli_blocks(p)])
 def test_cli_blocks_run(page, tmp_path, monkeypatch):
     """A page's `ode2sbml` commands work on the files and outputs the page creates."""

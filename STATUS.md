@@ -127,11 +127,13 @@ Branch: `feat/l3v2-core-completion`.
 - The regenerated benchmark showed that `rr.setSeed` broke reference case 01757 (a t0 delayed
   event ran twice); the seed is now set before loading (3b6633b, DEC-023 amended).
 - Version 0.2.0; the bump goes into the PR (DEC-026).
+- The floors run of the docs examples found `petab.__version__` (deprecated in petab 0.7.0) in
+  the v2 version check; it now reads the distribution metadata.
 
 ## Current numbers
-- Python ≥ 3.12 (DEC-022), python-libsbml ≥ 5.22.0 (DEC-024). Tests: 1117 passed, 1 skipped on 3.15.2
+- Python ≥ 3.12 (DEC-022), python-libsbml ≥ 5.22.0 (DEC-024). Tests: 1118 passed, 1 skipped on 3.15.2
   (latest deps + `[petab2]`), coverage 95% (lowest module: cli 87%); 3.13 and 3.14: 1112 passed,
-  2 skipped (without the benchmark extra). Floors on 3.12: 1047 passed, 4 skipped. Smoke (pixi,
+  2 skipped (without the benchmark extra). Floors on 3.12: 1099 passed, 4 skipped. Smoke (pixi,
   3.15): 3/3. Ruff clean; `zensical build --strict` passes; actionlint clean. Clean-venv wheel
   install runs the README quick start (`scripts/smoke_quickstart.py`).
 - Property tests: seeds 1–360 swept; every failure found was fixed (DEC-017, DEC-018; the `quotient` bug).

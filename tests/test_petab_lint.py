@@ -68,8 +68,8 @@ class TestV1:
 
 def test_v2_on_an_old_petab_says_what_it_needs(tmp_path, monkeypatch):
     """DEC-021: petab < 0.10 cannot write a v2 bundle that lints; refuse, do not write one."""
-    import petab
+    from ode2sbml.converters import _petab_v2
 
-    monkeypatch.setattr(petab, "__version__", "0.9.0")
+    monkeypatch.setattr(_petab_v2, "_petab_version_string", lambda: "0.9.0")
     with pytest.raises(ImportError, match=r"petab >= 0\.10.*petab 0\.9\.0 is installed"):
         write_petab(_sir_model(), str(tmp_path), version="2", observables=OBS, measurements=_meas())

@@ -24,17 +24,20 @@ _NEEDS = (
 )
 
 
-def _petab_version() -> tuple[int, ...]:
-    import petab
+def _petab_version_string() -> str:
+    # from the distribution metadata: petab 0.7 deprecates reading `petab.__version__`
+    from importlib.metadata import version
 
-    return tuple(int(p) for p in petab.__version__.split(".")[:3] if p.isdigit())
+    return version("petab")
+
+
+def _petab_version() -> tuple[int, ...]:
+    return tuple(int(p) for p in _petab_version_string().split(".")[:3] if p.isdigit())
 
 
 def _import_v2():
     if _petab_version() < _MIN_PETAB:  # older petab.v2 cannot write or read empty tables
-        import petab
-
-        raise ImportError(f"{_NEEDS}; petab {petab.__version__} is installed")
+        raise ImportError(f"{_NEEDS}; petab {_petab_version_string()} is installed")
     try:
         import petab.v2 as v2
         from petab.v2.models.sbml_model import SbmlModel
