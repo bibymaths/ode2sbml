@@ -46,3 +46,25 @@ def test_simulations_with_random_event_order_are_reproducible():
     q = runs[0][-1][1]
     assert 0 < q < runs[0][-1][1] + runs[0][-1][2], "both events should fire some of the time"
     assert runs[1] == runs[0] and runs[2] == runs[0]
+
+
+def test_seeding_keeps_events_that_fire_at_t0_correct():
+    """Seeding must not change deterministic results. libroadrunner 2.12's `setSeed` on a loaded model
+    makes a delayed event that fires at t0 (initialValue=false, §4.12.2) run twice: P = 1.5 -> 5 -> 625
+    instead of 25 (DEC-023; test-suite case 01757 has this shape)."""
+    import ode2sbml
+
+    model = ode2sbml.from_dict({
+        "parameters": {"P": {"value": 0.0, "constant": False}},
+        "initial_assignments": {"P": "3/2"},
+        "events": [
+            {"id": "square", "trigger": {"formula": "P > 1", "initial_value": False}, "delay": "2.5",
+             "use_values_from_trigger_time": False, "assignments": {"P": "P^2"}},
+            {"id": "reset", "trigger": {"formula": "P > 1", "initial_value": False}, "delay": "1.3",
+             "assignments": {"P": "5"}},
+        ],
+    })
+    st = runner.Settings(start=0.0, duration=4.0, steps=4, variables=["P"], absolute=1e-6, relative=1e-6,
+                         amount=["P"], concentration=[])
+    sim = runner.simulate(ode2sbml.model_to_sbml_string(model), st, ["time", "P"])
+    assert [row[1] for row in sim] == pytest.approx([1.5, 1.5, 5.0, 25.0, 25.0])

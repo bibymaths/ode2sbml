@@ -285,6 +285,13 @@ also passes all three round trips. 01592 and 01593 use `delay`, which libroadrun
 simulate, and are already listed as equivalence cases. Test:
 `tests/test_benchmark_runner.py::test_simulations_with_random_event_order_are_reproducible`.
 
+*Amended the same day:* the seed was first set with `rr.setSeed(SEED)` on the loaded model. In
+libroadrunner 2.12 that call resets the model so that a delayed event firing at t0 runs twice. Case
+01757 then gave P = 625 instead of 25, and its reference went from pass to fail (1485 → 1484). The
+seed is now set with `roadrunner.Config.setValue(Config.RANDOM_SEED, SEED)` before the model is
+loaded. This keeps 01757 correct and 00966 repeatable. Test:
+`tests/test_benchmark_runner.py::test_seeding_keeps_events_that_fire_at_t0_correct`.
+
 *Benchmark method; it changes no tolerance and no expected result.*
 
 **DEC-024 — 2026-12-24 — python-libsbml ≥ 5.22.0.**

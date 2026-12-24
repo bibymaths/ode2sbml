@@ -188,8 +188,10 @@ def simulate(sbml: str, st: Settings, columns: list[str]) -> list[list[float]]:
     import roadrunner
 
     roadrunner.Logger.setLevel(roadrunner.Logger.LOG_ERROR)
+    # Seed through Config *before* loading: libroadrunner 2.12's setSeed on a loaded model resets it
+    # so that a delayed event firing at t0 runs twice (case 01757; DEC-023).
+    roadrunner.Config.setValue(roadrunner.Config.RANDOM_SEED, SEED)
     rr = roadrunner.RoadRunner(sbml)
-    rr.setSeed(SEED)
     integ = rr.getIntegrator()
     for k, v in INTEGRATOR.items():
         integ.setValue(k, v)
