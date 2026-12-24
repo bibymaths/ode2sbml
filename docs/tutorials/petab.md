@@ -61,7 +61,7 @@ empty measurement-table template, and warns that the bundle is not lint-clean un
 ## PEtab v2
 
 `version="2"` writes a PEtab v2 bundle (`format_version: 2.0.0`) with `petab.v2`. It needs
-`pip install "ode2sbml[petab2]"` (petab ≥ 0.10, Python ≥ 3.12). v1 stays the default in 0.2; the
+`pip install "ode2sbml[petab2]"` (petab ≥ 0.10 and SciPy). v1 stays the default in 0.2; the
 default may change in a later release.
 
 ```python

@@ -62,7 +62,7 @@ jobs:
 and pyPESTO. AMICI simulates the v1 bundle, which must match an independent SciPy solution; the
 v2 bundle must give the same log-likelihood; pyPESTO's objective must equal its negative. AMICI and
 pyPESTO are not on conda-forge and AMICI compiles C++, so they live in a separate pixi environment
-(`pixi.toml`, `pixi.lock`): conda-forge supplies Python 3.12, the compilers, SWIG, CMake, BLAS and
+(`pixi.toml`, `pixi.lock`): conda-forge supplies Python 3.15, the compilers, SWIG, CMake, BLAS and
 HDF5, and AMICI, pyPESTO and ode2sbml (editable, `[dev,petab2]`) come from PyPI.
 
 ```bash

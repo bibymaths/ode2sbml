@@ -27,12 +27,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
         deps: ["latest"]
         include:
-          # Exact dependency floors (ci/constraints-lowest.txt). Only on the oldest
-          # Python: numpy 1.24 / pandas 1.5 have no wheels for 3.12+ (DEC-008).
-          - python-version: "3.10"
+          # Exact dependency floors (ci/constraints-lowest.txt), on the oldest
+          # supported Python (DEC-022).
+          - python-version: "3.12"
             deps: "lowest"
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
       - name: Run tests
         run: .venv/bin/python -m pytest -v --tb=short --cov-report=xml:coverage.xml
       - name: Upload coverage report
-        if: matrix.python-version == '3.12' && matrix.deps == 'latest'
+        if: matrix.python-version == '3.15' && matrix.deps == 'latest'
         uses: actions/upload-artifact@v4
         with:
           name: coverage-xml

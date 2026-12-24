@@ -28,7 +28,7 @@ jobs:
           key: sbml-test-suite-3.5.0
       - name: Create environment
         run: |
-          uv venv --python 3.12
+          uv venv --python 3.15
           uv pip install -e ".[dev,benchmark]"
           uv pip list
       - name: Release bar (semantic round trips + syntactic agreement)

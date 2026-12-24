@@ -20,7 +20,7 @@ Options:
 | `INPUT_FILE` | yes | path | Python file containing a supported ODE convention. |
 | `--output`, `-o` | yes | path | Output XML file for SBML or output directory for PEtab. |
 | `--format`, `-f` | no | `sbml`, `petab` | Output format. Default: `sbml`. |
-| `--petab-version` | no | `1`, `2` | PEtab format version, with `--format petab` only. Default: `1`. Version 2 needs `pip install "ode2sbml[petab2]"` (Python ≥ 3.12). |
+| `--petab-version` | no | `1`, `2` | PEtab format version, with `--format petab` only. Default: `1`. Version 2 needs `pip install "ode2sbml[petab2]"`. |
 
 ## PEtab export
 

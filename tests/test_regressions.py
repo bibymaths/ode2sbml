@@ -286,11 +286,16 @@ def test_D6_empty_measurement_table_warns(tmp_path):
 
 
 def test_D7_classifiers_match_requires_python():
+    """Classifiers run without gaps from the requires-python floor (3.12, DEC-022), and CI
+    tests exactly those versions."""
     meta = _pyproject()["project"]
-    assert meta["requires-python"] == ">=3.10"
+    assert meta["requires-python"] == ">=3.12"
     versions = [c.rsplit(":: ", 1)[1] for c in meta["classifiers"]
                 if re.match(r"Programming Language :: Python :: 3\.\d+$", c)]
-    assert versions == ["3.10", "3.11", "3.12", "3.13"]
+    minors = [int(v.split(".")[1]) for v in versions]
+    assert versions[0] == "3.12" and minors == list(range(minors[0], minors[-1] + 1))
+    matrix = _wf("ci.yml")["jobs"]["tests"]["strategy"]["matrix"]
+    assert matrix["python-version"] == versions
 
 
 def test_D7_readme_cites_release_2():

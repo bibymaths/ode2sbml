@@ -19,7 +19,7 @@ _PRIOR_KEYS = {"lower", "upper", "estimate", "prior"}
 
 _MIN_PETAB = (0, 10, 0)
 _NEEDS = (
-    "write_petab(version='2') needs petab >= 0.10 and scipy (Python >= 3.12): "
+    "write_petab(version='2') needs petab >= 0.10 and scipy: "
     "pip install 'ode2sbml[petab2]'"
 )
 

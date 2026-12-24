@@ -70,7 +70,7 @@ flag is migrated to `false` rather than rejected. For new input, an explicit `co
 target is an error (rules 20903, 20904, 21212), and a default `constant` is switched to `False`.
 *Standing order §3 (backward compatibility); spec §3.4.10 p. 30.*
 
-**DEC-008 — 2026-12-24 — Where the dependency floors are tested.**
+**DEC-008 — 2026-12-24 — Where the dependency floors are tested.** *(Superseded for Python versions and three floors by DEC-022.)*
 sbmlmath ≥ 0.6 needs Python ≥ 3.11 and petab ≥ 0.9 needs Python ≥ 3.12, so on Python 3.10 the newest
 installable releases are sbmlmath 0.5.0 and petab 0.7.0. The floors are therefore sbmlmath 0.5.0 and
 petab 0.7.0. The other floors (python-libsbml 5.20.4, which sbmlmath requires; pydantic 2.10, which
@@ -242,9 +242,32 @@ that it does).
 - *Floors.* The v1 tests pass from petab 0.7.0 (with the pinned floors, pandas 1.5), so the base floor
   stays `petab>=0.7.0`. petab 0.7.0–0.8.0's linter fails on pandas 3's string dtype; that is petab's
   incompatibility. The v2 tests pass from petab 0.10.0. Earlier petab.v2 cannot write or read an empty
-  parameter or measurement table. petab ≥ 0.9 needs Python ≥ 3.12, so the `[petab2]` extra
-  (`petab>=0.10.0`, `scipy>=1.13.1`, which petab.v2 imports and uses for prior checks; 1.13.1 is the
-  oldest tested) applies on Python ≥ 3.12. On an older petab, `write_petab(version="2")` raises
+  parameter or measurement table. The `[petab2]` extra is
+  `petab>=0.10.0` and `scipy>=1.13.1` (petab.v2 imports SciPy and uses it for prior checks; 1.13.1
+  is the oldest tested). petab ≥ 0.9 needs Python ≥ 3.12; since DEC-022 so does ode2sbml. On an older petab, `write_petab(version="2")` raises
   `ImportError` saying what it needs, instead of writing a bundle that does not lint.
 
 *Standing order §11 (interpretation that does not change simulation results).*
+
+**DEC-022 — 2026-12-24 — Python ≥ 3.12; development and CI on 3.15.**
+The owner asked to move to the latest Python so that nothing breaks, and chose 3.12 as the minimum
+(the other option was 3.15 only). The current releases of numpy, scipy, petab, AMICI and pyPESTO
+already need Python ≥ 3.12. On 3.10 and 3.11, PEtab v2 export could not work at all (DEC-021).
+- `requires-python = ">=3.12"`; classifiers and the CI test matrix are 3.12, 3.13, 3.14 and 3.15
+  (`test_D7_classifiers_match_requires_python` keeps the two equal and without gaps). The
+  oldest-dependency job runs on 3.12.
+- Development (`.python-version`), docs, the coverage badge, the benchmark workflow and the pixi
+  smoke environment run on 3.15 (3.15.2 checked: full suite, benchmark release bar 6/6, docs build,
+  property-test seeds).
+- Floors that had to move to install on 3.12 (DEC-008 chose them for 3.10): numpy 1.24 → 1.26.0,
+  pandas 1.5 → 2.1.1, pyyaml 6.0 → 6.0.1. These are the oldest releases with 3.12 wheels; the
+  rest are unchanged. The floors suite passes on 3.12: 303 passed, 3 skipped (v2 and roadrunner
+  paths).
+- `uv.lock` was upgraded to current releases: the old pins (numpy 2.4.4, pandas 3.0.1,
+  rpds-py 0.30.0, …) have no 3.15 wheels.
+- libroadrunner 2.12.0 from PyPI is an abi3 wheel (cp310-abi3) and runs on 3.15. The roadrunner
+  `develop` builds the owner pointed to (matthiaskoenig/roadrunner-wheels, `2.12.0.post0.dev793`)
+  have the same tags, so they add nothing for 3.15 and are not used. The benchmark's reference
+  simulator stays a released version.
+
+*Standing order §11: a change to supported Python versions, decided by the owner.*
