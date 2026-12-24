@@ -55,3 +55,20 @@ jobs:
 - PEtab example writes expected files.
 - `mkdocs build --strict` passes.
 - Version and changelog are updated.
+
+## Simulation smoke test (AMICI, pyPESTO)
+
+`tests/test_simulation_smoke.py` imports and simulates the PEtab v1 and v2 bundles with AMICI
+and pyPESTO. AMICI simulates the v1 bundle, which must match an independent SciPy solution; the
+v2 bundle must give the same log-likelihood; pyPESTO's objective must equal its negative. AMICI and
+pyPESTO are not on conda-forge and AMICI compiles C++, so they live in a separate pixi environment
+(`pixi.toml`, `pixi.lock`): conda-forge supplies Python 3.12, the compilers, SWIG, CMake, BLAS and
+HDF5, and AMICI, pyPESTO and ode2sbml (editable, `[dev,petab2]`) come from PyPI.
+
+```bash
+pixi run smoke
+```
+
+The manifest points `CC`, `CXX`, `AR` and `RANLIB` at conda-forge's toolchain so AMICI's model
+builds never use the host's binutils. Outside the pixi environment the test is skipped.
+Development itself uses uv.
