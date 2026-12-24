@@ -1,0 +1,31 @@
+name: Coverage badge
+
+# Regenerates coverage.svg on pushes to main only (never on tag pushes; D8).
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  badge:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Run tests with coverage
+        run: |
+          uv venv --python 3.12
+          uv pip install -e ".[dev]"
+          .venv/bin/python -m pytest -q --cov-report=xml:coverage.xml
+      - name: Render badge
+        run: python3 scripts/coverage_badge.py coverage.xml coverage.svg
+      - name: Commit badge if changed
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add coverage.svg
+          git diff --cached --quiet || git commit -m "chore: update coverage badge [skip ci]"
+          git push
