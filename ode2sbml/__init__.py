@@ -77,10 +77,17 @@ def to_petab(
     observables=None,
     measurements=None,
     conditions=None,
+    *,
+    version: str = "1",
+    parameter_options=None,
+    experiments=None,
+    mapping=None,
 ) -> str:
     """
     Export *model* as a PEtab bundle to *outdir*.
 
+    ``version="1"`` (default) or ``"2"``; the other keywords are those of
+    :func:`ode2sbml.converters.petab_writer.write_petab`.
     Returns the path to the generated ``petab_problem.yaml``.
     """
     return write_petab(
@@ -89,6 +96,10 @@ def to_petab(
         observables=observables,
         measurements=measurements,
         conditions=conditions,
+        parameter_options=parameter_options,
+        version=version,
+        experiments=experiments,
+        mapping=mapping,
     )
 
 

@@ -192,3 +192,30 @@ class TestConvertNewInputs:
             result = runner.invoke(cli, ["convert", str(src), "-o", str(out)])
             _assert_cli_success(result)
             assert 'id="x"' in out.read_text()
+
+
+class TestConvertPetabVersion:
+    def test_default_is_v1(self, runner, dict_model_file, tmp_path):
+        import yaml
+
+        out = tmp_path / "bundle"
+        r = runner.invoke(cli, ["convert", dict_model_file, "-o", str(out), "-f", "petab"])
+        assert r.exit_code == 0, r.output
+        assert yaml.safe_load(open(out / "petab_problem.yaml"))["format_version"] == 1
+
+    def test_petab_version_2(self, runner, dict_model_file, tmp_path):
+        pytest.importorskip("petab.v2")
+        from ode2sbml.converters._petab_v2 import _MIN_PETAB, _petab_version
+
+        if _petab_version() < _MIN_PETAB:
+            pytest.skip("needs petab >= 0.10")
+        import yaml
+
+        out = tmp_path / "bundle"
+        r = runner.invoke(cli, ["convert", dict_model_file, "-o", str(out), "-f", "petab", "--petab-version", "2"])
+        assert r.exit_code == 0, r.output
+        assert yaml.safe_load(open(out / "petab_problem.yaml"))["format_version"] == "2.0.0"
+
+    def test_petab_version_needs_petab_format(self, runner, dict_model_file, tmp_path):
+        r = runner.invoke(cli, ["convert", dict_model_file, "-o", str(tmp_path / "o.xml"), "--petab-version", "2"])
+        assert r.exit_code != 0 and "--petab-version applies to --format petab" in r.output

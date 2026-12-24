@@ -150,7 +150,13 @@ libsbml formats every double it writes with its compile-time `LIBSBML_FLOAT_FORM
 `<cn type="e-notation">` mantissa/exponent, and it can read back as a neighbouring double
 (`6.02214076e23` → `6.0221407600000005e+23`). The IR and formula text keep full double precision,
 but a written SBML file holds 15 significant digits.
-- Relative change ≤ 5·10⁻¹⁵, far below any test-suite tolerance, and identical to 0.1.x behaviour.
+- Relative change ≤ 5·10⁻¹⁵ per literal, far below any test-suite tolerance, and identical to 0.1.x
+  behaviour. Integer literals outside 32 bits are written as reals too, so from 10¹⁵ up they keep
+  15 significant digits (`10**15 + 1` reads back as `10**15`).
+- Where the math is discontinuous in a literal, that change can move the result by much more:
+  `rem(10.999999999999993, y)` is written `rem(11, y)`, and a comparison at exactly a literal's value
+  can flip. The property tests (`tests/test_math_properties.py`) therefore compare a round trip with
+  the expression at 15 digits, which is what the written file holds.
 - Not worked around: rewriting libsbml's XML output ourselves would add more risk than it removes.
 - An upstream request is drafted in `docs/reference/upstream-issues.md` for the owner to file.
 
@@ -211,5 +217,34 @@ Everything else, including symbol names, lambda argument order and attribute val
 `tests/test_benchmark_equivalence.py` checks each allowance and nine kinds of change the comparison must
 catch. Result: all 1533 in-scope cases are equivalent (48 of 48 that no simulator runs, 1485 of 1485
 that it does).
+
+*Standing order §11 (interpretation that does not change simulation results).*
+
+**DEC-021 — 2026-12-24 — PEtab v2 export: inputs, conversions and the petab floor.**
+`write_petab(..., version="2")` builds the bundle with `petab.v2` objects (`Problem.add_*`, then
+`to_files`); v1 stays the default for 0.2.
+- *Inputs are the v1 ones where they can be.* Conditions are given wide (`{"conditionId": "c", "k": 0.5}`)
+  in both versions; v2 writes one `targetId`/`targetValue` row per change. Measurement rows keyed by
+  `simulationConditionId` / `preequilibrationConditionId` are turned into experiments exactly as
+  `petab.v2.petab1to2` does (`experiment__{preeq_}__{sim}`, a preequilibration period at `-inf`, no
+  experiment for a condition that changes nothing). A test checks the result against petab's own
+  upgrade of the v1 bundle.
+- *Observables.* v1's `transformation` becomes the v2 noise distribution: `log` + `normal` →
+  `log-normal`, `log` + `laplace` → `log-laplace`. v2 has no `log10` noise model, so `log10` is refused.
+- *Parameters.* v2 has no `parameterScale`; `parameter_options[...]["scale"]` is refused with a pointer
+  to priors, given as `"prior": (distribution, parameters)`. Default bounds are v1's (for a positive
+  value, the log-scale defaults). v2 requires a parameter table even with no rows, so one is always
+  written.
+- *Both versions:* a model parameter that a condition sets is left out of the parameter table. Both
+  linters reject it there. Before this, the v1 writer listed it, and such bundles failed `petab lint`.
+- *Mapping table.* `mapping={petab_id: model_id}`, which petab allows only for model ids that are not
+  valid PEtab ids, such as a reaction's local parameter `r1.k`.
+- *Floors.* The v1 tests pass from petab 0.7.0 (with the pinned floors, pandas 1.5), so the base floor
+  stays `petab>=0.7.0`. petab 0.7.0–0.8.0's linter fails on pandas 3's string dtype; that is petab's
+  incompatibility. The v2 tests pass from petab 0.10.0. Earlier petab.v2 cannot write or read an empty
+  parameter or measurement table. petab ≥ 0.9 needs Python ≥ 3.12, so the `[petab2]` extra
+  (`petab>=0.10.0`, `scipy>=1.13.1`, which petab.v2 imports and uses for prior checks; 1.13.1 is the
+  oldest tested) applies on Python ≥ 3.12. On an older petab, `write_petab(version="2")` raises
+  `ImportError` saying what it needs, instead of writing a bundle that does not lint.
 
 *Standing order §11 (interpretation that does not change simulation results).*

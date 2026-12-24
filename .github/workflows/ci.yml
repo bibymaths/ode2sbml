@@ -43,7 +43,7 @@ jobs:
         run: uv venv --python ${{ matrix.python-version }}
       - name: Install (latest)
         if: matrix.deps == 'latest'
-        run: uv pip install -e ".[dev]"
+        run: uv pip install -e ".[dev,petab2]"
       - name: Install (lowest)
         if: matrix.deps == 'lowest'
         run: uv pip install -c ci/constraints-lowest.txt -e ".[dev]"

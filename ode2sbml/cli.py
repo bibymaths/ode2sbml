@@ -24,7 +24,7 @@ def _load_module_from_file(filepath: str):
     return module
 
 
-def _autodetect_and_convert(filepath: str, output: str, fmt: str) -> None:
+def _autodetect_and_convert(filepath: str, output: str, fmt: str, petab_version: str = "1") -> None:
     """
     Auto-detect the ODE model convention in *filepath* and convert.
 
@@ -109,7 +109,7 @@ def _autodetect_and_convert(filepath: str, output: str, fmt: str) -> None:
         to_sbml(ir, output)
         console.print(f"[green]✓ SBML written to {output}[/green]")
     elif fmt == "petab":
-        yaml_path = to_petab(ir, output)
+        yaml_path = to_petab(ir, output, version=petab_version)
         console.print(f"[green]✓ PEtab bundle written to {output}[/green]")
         console.print(f"  Manifest: {yaml_path}")
 
@@ -131,10 +131,18 @@ def cli() -> None:
     show_default=True,
     help="Output format.",
 )
-def convert_cmd(input_file: str, output: str, fmt: str) -> None:
+@click.option(
+    "--petab-version",
+    type=click.Choice(["1", "2"]),
+    default=None,
+    help="PEtab format version for --format petab (default 1; 2 needs ode2sbml[petab2]).",
+)
+def convert_cmd(input_file: str, output: str, fmt: str, petab_version: str | None) -> None:
     """Convert INPUT_FILE (Python ODE model) to SBML or PEtab."""
+    if petab_version is not None and fmt.lower() != "petab":
+        raise click.UsageError("--petab-version applies to --format petab only.")
     try:
-        _autodetect_and_convert(input_file, output, fmt)
+        _autodetect_and_convert(input_file, output, fmt.lower(), petab_version or "1")
     except click.ClickException:
         raise
     except Exception as exc:
