@@ -181,6 +181,29 @@ def test_loop_through_a_kinetic_law():
     assert algebraic_loops(m) == [["R", "x"]]
 
 
+def _compartment_rule(hosu: str, rule: str) -> str:
+    return _doc(
+        '<listOfCompartments><compartment id="C" size="1" constant="false"/></listOfCompartments>'
+        f'<listOfSpecies><species id="S1" compartment="C" initialAmount="1" hasOnlySubstanceUnits="{hosu}"'
+        ' boundaryCondition="false" constant="false"/></listOfSpecies>'
+        '<listOfParameters><parameter id="p1" value="1" constant="true"/></listOfParameters>'
+        + rule.format(math=f"<math {M}><apply><times/><ci>p1</ci><ci>S1</ci></apply></math>")
+    )
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        '<listOfRules><assignmentRule variable="C">{math}</assignmentRule></listOfRules>',
+        '<listOfInitialAssignments><initialAssignment symbol="C">{math}</initialAssignment></listOfInitialAssignments>',
+    ],
+)
+def test_concentration_depends_on_its_compartment(rule):
+    """S1 in math is amount/C (§4.6.5), so C = p1*S1 is a loop (test-suite syntactic 20906-fail-01-63/64)."""
+    assert algebraic_loops(_model(_compartment_rule("false", rule))) == [["C"]]
+    assert algebraic_loops(_model(_compartment_rule("true", rule))) == []
+
+
 def test_self_reference_is_a_loop():
     m = _model(
         _doc(_XY + f'<listOfRules><assignmentRule variable="x"><math {M}><ci>x</ci></math></assignmentRule></listOfRules>')

@@ -138,7 +138,8 @@ def algebraic_loops(model: libsbml.Model) -> list[list[str]]:
     """Dependency cycles among assignment rules, initial assignments and kinetic laws.
 
     Each loop is the sorted list of the symbols (rule variables, initial-assignment
-    symbols, reaction ids) on it; a symbol that uses itself is a loop of one.
+    symbols, reaction ids) on it; a symbol that uses itself is a loop of one. A
+    concentration depends on its compartment's size.
     """
     deps: dict[str, set[str]] = {}
     for r in model.getListOfRules():
@@ -151,6 +152,13 @@ def algebraic_loops(model: libsbml.Model) -> list[list[str]]:
             kl = r.getKineticLaw()
             local = frozenset(p.getId() for p in kl.getListOfLocalParameters())
             deps.setdefault(r.getId(), set()).update(_names(kl.getMath(), local))
+    # A species with hasOnlySubstanceUnits="false" stands for amount / compartment size in
+    # math (§4.6.5), so using it depends on its compartment too (as libsbml's 20906).
+    in_compartment = {
+        s.getId(): s.getCompartment() for s in model.getListOfSpecies() if not s.getHasOnlySubstanceUnits()
+    }
+    for used in deps.values():
+        used |= {in_compartment[n] for n in used if n in in_compartment}
     graph = {k: sorted(v & deps.keys()) for k, v in deps.items()}
 
     # Tarjan's strongly connected components, iteratively.
