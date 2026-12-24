@@ -72,6 +72,7 @@
 - Update changelog for version 0.1.3 release
 - Test every push/PR on py3.10-3.13 and gate publishing on tests (D8)
 - Correct classifiers, refresh and test dependency floors (D7, D9)
+- *(benchmark)* Run the SBML Test Suite benchmark on pull requests that touch the code
 ## [0.1.3] - 2026-05-01
 
 ### ⚙️ Miscellaneous Tasks
