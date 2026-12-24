@@ -17,6 +17,8 @@ from typing import Any, Callable, Dict, List, Optional
 
 import sympy as sp
 
+from .converters.mathml_utils import parse_formula, sympy_to_formula
+
 from .model import (
     AssignmentRule,
     Compartment,
@@ -205,24 +207,37 @@ def from_dict(
       - ``assignment_rules``: {name: formula_string}  (optional)
       - ``events``: list of {trigger, assignments, delay}  (optional)
     """
-    species_init: Dict[str, float] = model_dict.get("species", {})
+    species_raw: Dict[str, Any] = dict(
+        model_dict.get("species", model_dict.get("initial_conditions", {}))
+    )
     param_vals: Dict[str, float] = model_dict.get("parameters", {})
     odes: Dict[str, str] = model_dict.get("odes", {})
     comps_raw: Dict[str, float] = model_dict.get("compartments", {"cell": 1.0})
     ar_raw: Dict[str, str] = model_dict.get("assignment_rules", {})
     ev_raw: List[Dict] = model_dict.get("events", [])
 
-    state_ids = list(species_init.keys())
+    # Every ODE state is a species (0.1.x accepted odes without a species entry).
+    for sid in odes:
+        species_raw.setdefault(sid, None)
+
+    state_ids = list(species_raw.keys())
     param_ids = list(param_vals.keys())
 
     compartments = [Compartment(id=cid, size=sz) for cid, sz in comps_raw.items()]
     default_comp = list(comps_raw.keys())[0] if comps_raw else "cell"
 
-    species_list = [
-        Species(id=sid, compartment=default_comp, initial_value=iv)
-        for sid, iv in species_init.items()
-    ]
-    _punits: Dict[str, str] = model_dict.get("parameter_units", {})  # ← ADD
+    species_list = []
+    for sid, spec in species_raw.items():
+        if isinstance(spec, dict):
+            # Full form: any Species attribute, e.g. {"initial_concentration": 0.5}
+            kwargs = dict(spec)
+            kwargs.setdefault("compartment", default_comp)
+            species_list.append(Species(id=sid, **kwargs))
+        else:
+            species_list.append(
+                Species(id=sid, compartment=default_comp, initial_amount=spec)
+            )
+    _punits: Dict[str, str] = model_dict.get("parameter_units", {})
     param_list = [
         Parameter(id=pid, value=pv, units=_punits.get(pid, "dimensionless"))
         for pid, pv in param_vals.items()
@@ -318,12 +333,12 @@ def from_sympy(
         for sym, val in params.items()
     ]
     rate_rules = [
-        RateRule(variable=str(sym), formula=str(expr)) for sym, expr in odes.items()
+        RateRule(variable=str(sym), formula=_expr_to_formula(expr)) for sym, expr in odes.items()
     ]
     ar_list: List[AssignmentRule] = []
     if assignment_rules:
         ar_list = [
-            AssignmentRule(variable=str(sym), formula=str(expr))
+            AssignmentRule(variable=str(sym), formula=_expr_to_formula(expr))
             for sym, expr in assignment_rules.items()
         ]
 
@@ -351,21 +366,20 @@ def _simplify_formula(
     param_names: List[str],
 ) -> str:
     """
-    Sympify ``formula`` and return the simplified string.
+    Check that *formula* parses and return it unchanged.
 
-    Falls back to the original string if SymPy cannot parse it.
+    0.1.x returned ``str(sympify(formula))``, which rounds floats to 15 significant
+    digits; the formula string is now kept verbatim so no precision is lost.
     """
     try:
-        import re as _re
-
-        ident_re = _re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\b")
-        func_call_re = _re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
-        all_identifiers = set(ident_re.findall(formula))
-        function_calls = set(func_call_re.findall(formula))
-        locals_dict = {
-            name: sp.Symbol(name) for name in all_identifiers - function_calls
-        }
-        expr = sp.sympify(formula, locals=locals_dict)
-        return str(expr)
+        parse_formula(formula, component_ids=set(state_vars) | set(param_names))
     except Exception:
-        return formula
+        pass  # reported with context by ODEModel validation
+    return formula.strip()
+
+
+def _expr_to_formula(expr: Any) -> str:
+    """SymPy expression → IR formula string, without loss of float precision."""
+    if isinstance(expr, str):
+        return expr
+    return sympy_to_formula(sp.sympify(expr), time_name="t")
