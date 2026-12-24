@@ -13,16 +13,17 @@ import ast
 import inspect
 import re
 import textwrap
+import warnings
 from collections.abc import Callable
 from typing import Any
 
 import sympy as sp
+from pydantic import BaseModel
 
 from .converters.mathml_utils import parse_formula, sympy_to_formula
 from .model import (
     AssignmentRule,
     Compartment,
-    EventTrigger,
     ODEModel,
     Parameter,
     RateRule,
@@ -189,91 +190,164 @@ def from_function(
 # ---------------------------------------------------------------------------
 
 
+#: Convention B keys (see docs/reference/input-conventions.md).
+_B_KEYS = frozenset(
+    {
+        "id", "name", "notes", "metaid", "sbo_term", "annotations", "annotation_xml", "history",
+        "species", "initial_conditions", "parameters", "parameter_units", "compartments",
+        "odes", "rate_rules", "assignment_rules", "algebraic_rules", "initial_assignments",
+        "function_definitions", "unit_definitions", "reactions", "constraints", "events",
+        "units", "time_units", "substance_units", "volume_units", "area_units", "length_units",
+        "extent_units", "conversion_factor", "time_symbols", "avogadro_symbol",
+    }
+)
+_UNIT_KEYS = ("time", "substance", "volume", "area", "length", "extent")
+
+
+def _keyed(raw: Any, key: str, scalar_field: str | None = None) -> list[dict[str, Any]]:
+    """``{id: spec}`` or ``[spec, ...]`` → list of dicts; a scalar spec fills *scalar_field*."""
+    if raw is None:
+        return []
+    if isinstance(raw, dict):
+        out = []
+        for k, spec in raw.items():
+            if isinstance(spec, dict):
+                out.append({key: k, **spec})
+            elif isinstance(spec, BaseModel):
+                out.append({key: k, **spec.model_dump(exclude_unset=True)})
+            elif scalar_field is not None:
+                out.append({key: k, scalar_field: spec})
+            else:
+                raise ValueError(f"'{k}': expected a dict of attributes, got {spec!r}")
+        return out
+    out = []
+    for spec in raw:
+        if isinstance(spec, BaseModel):
+            out.append(spec)
+        elif isinstance(spec, dict):
+            out.append(dict(spec))
+        elif scalar_field is not None:
+            out.append({scalar_field: spec})
+        else:
+            raise ValueError(f"expected a dict of attributes, got {spec!r}")
+    return out
+
+
+def _event_spec(ev: Any) -> Any:
+    """Convention B event dict: trigger flags may sit at the top level."""
+    if not isinstance(ev, dict):
+        return ev
+    ev = dict(ev)
+    flags = {k: ev.pop(k) for k in ("persistent", "initial_value") if k in ev}
+    if flags:
+        trig = ev.get("trigger", "false")
+        trig = dict(trig) if isinstance(trig, dict) else {"formula": trig}
+        ev["trigger"] = {**trig, **flags}
+    return ev
+
+
+def _build_model(spec: dict[str, Any], defaults: dict[str, Any]) -> ODEModel:
+    """Convention B dict → ODEModel. *defaults* fill keys the dict does not set."""
+    unknown = sorted(set(spec) - _B_KEYS)
+    if unknown:
+        warnings.warn(
+            f"from_dict: ignoring unknown key(s) {unknown}; see docs/reference/input-conventions.md",
+            UserWarning,
+            stacklevel=3,
+        )
+    comps = _keyed(spec.get("compartments", {"cell": 1.0}), "id", "size")
+    default_comp = comps[0]["id"] if comps and isinstance(comps[0], dict) else "cell"
+
+    species_raw: dict[str, Any] = dict(spec.get("species", spec.get("initial_conditions", {})) or {})
+    odes: dict[str, Any] = dict(spec.get("odes", {}) or {})
+    for sid in odes:  # every ODE state is a species (0.1.x)
+        species_raw.setdefault(sid, None)
+    species = []
+    for item in _keyed(species_raw, "id", "initial_amount"):
+        if isinstance(item, dict):
+            item.setdefault("compartment", default_comp)
+        species.append(item)
+
+    punits: dict[str, str] = spec.get("parameter_units", {}) or {}
+    params = []
+    for item in _keyed(spec.get("parameters", {}), "id", "value"):
+        if isinstance(item, dict) and "units" not in item:
+            item["units"] = punits.get(item["id"], "dimensionless")
+        params.append(item)
+
+    rate = _keyed({**odes, **(spec.get("rate_rules") or {})}, "variable", "formula")
+    model: dict[str, Any] = {
+        "compartments": comps,
+        "species": species,
+        "parameters": params,
+        "rate_rules": rate,
+        "assignment_rules": _keyed(spec.get("assignment_rules"), "variable", "formula"),
+        "algebraic_rules": _keyed(spec.get("algebraic_rules"), "formula", "formula"),
+        "initial_assignments": _keyed(spec.get("initial_assignments"), "symbol", "formula"),
+        "function_definitions": _keyed(spec.get("function_definitions"), "id", "formula"),
+        "unit_definitions": _keyed(spec.get("unit_definitions"), "id", "units"),
+        "reactions": _keyed(spec.get("reactions"), "id"),
+        "constraints": _keyed(spec.get("constraints"), "formula", "formula"),
+        "events": [_event_spec(e) for e in _keyed(spec.get("events"), "id")],
+    }
+    for item in model["reactions"]:
+        kl = item.get("kinetic_law") if isinstance(item, dict) else None
+        if isinstance(kl, dict) and isinstance(kl.get("local_parameters"), dict):
+            kl["local_parameters"] = _keyed(kl["local_parameters"], "id", "value")
+    for k in ("id", "name", "notes", "metaid", "sbo_term", "annotations", "annotation_xml",
+              "history", "conversion_factor", "time_symbols", "avogadro_symbol"):
+        if k in spec:
+            model[k] = spec[k]
+    units = spec.get("units") or {}
+    for k in _UNIT_KEYS:
+        if k in units:
+            model[f"{k}_units"] = units[k]
+        if f"{k}_units" in spec:
+            model[f"{k}_units"] = spec[f"{k}_units"]
+    for k, v in defaults.items():
+        if v is not None and (k not in model or k in defaults.get("_override", ())):
+            model[k] = v
+    model.pop("_override", None)
+    return ODEModel(**model)
+
+
 def from_dict(
     model_dict: dict[str, Any],
-    model_id: str = "model",
-    model_name: str = "ODE Model",
+    model_id: str | None = None,
+    model_name: str | None = None,
     notes: str = "",
 ) -> ODEModel:
     """
-    Parse a dict-of-formulas specification into an :class:`ODEModel`.
+    Parse a dict-of-formulas specification (Convention B) into an :class:`ODEModel`.
 
-    Expected keys:
-      - ``species``: {name: initial_value}
-      - ``parameters``: {name: value}
-      - ``odes``: {species_name: formula_string}
-      - ``compartments``: {name: size}  (optional, defaults to ``{"cell": 1.0}``)
-      - ``assignment_rules``: {name: formula_string}  (optional)
-      - ``events``: list of {trigger, assignments, delay}  (optional)
+    0.1.x keys keep their meaning:
+
+    - ``species`` (alias ``initial_conditions``): ``{id: initial_amount}`` or
+      ``{id: {Species attributes}}``, e.g. ``{"S": {"initial_concentration": 0.5}}``
+    - ``parameters``: ``{id: value}`` or ``{id: {Parameter attributes}}``
+    - ``odes``: ``{species_id: formula}`` (every key becomes a species)
+    - ``compartments``: ``{id: size}`` or ``{id: {...}}`` (default ``{"cell": 1.0}``)
+    - ``assignment_rules``: ``{variable: formula}``
+    - ``events``: list of ``{trigger, assignments, delay}``
+
+    New in 0.2: ``rate_rules``, ``algebraic_rules``, ``initial_assignments``,
+    ``function_definitions``, ``unit_definitions``, ``reactions``, ``constraints``,
+    full events (``id``, ``priority``, ``persistent``, ``initial_value``,
+    ``use_values_from_trigger_time``), model ``units``, ``id``/``name``/``notes``,
+    ``sbo_term`` and ``annotations``. Every key is documented in
+    ``docs/reference/input-conventions.md``. Unknown keys are ignored with a warning.
+
+    ``model_id``/``model_name``/``notes`` given here override the dict's values.
     """
-    species_raw: dict[str, Any] = dict(
-        model_dict.get("species", model_dict.get("initial_conditions", {}))
-    )
-    param_vals: dict[str, float] = model_dict.get("parameters", {})
-    odes: dict[str, str] = model_dict.get("odes", {})
-    comps_raw: dict[str, float] = model_dict.get("compartments", {"cell": 1.0})
-    ar_raw: dict[str, str] = model_dict.get("assignment_rules", {})
-    ev_raw: list[dict] = model_dict.get("events", [])
-
-    # Every ODE state is a species (0.1.x accepted odes without a species entry).
-    for sid in odes:
-        species_raw.setdefault(sid, None)
-
-    state_ids = list(species_raw.keys())
-    param_ids = list(param_vals.keys())
-
-    compartments = [Compartment(id=cid, size=sz) for cid, sz in comps_raw.items()]
-    default_comp = list(comps_raw.keys())[0] if comps_raw else "cell"
-
-    species_list = []
-    for sid, spec in species_raw.items():
-        if isinstance(spec, dict):
-            # Full form: any Species attribute, e.g. {"initial_concentration": 0.5}
-            kwargs = dict(spec)
-            kwargs.setdefault("compartment", default_comp)
-            species_list.append(Species(id=sid, **kwargs))
-        else:
-            species_list.append(
-                Species(id=sid, compartment=default_comp, initial_amount=spec)
-            )
-    _punits: dict[str, str] = model_dict.get("parameter_units", {})
-    param_list = [
-        Parameter(id=pid, value=pv, units=_punits.get(pid, "dimensionless"))
-        for pid, pv in param_vals.items()
-    ]
-    rate_rules = [
-        RateRule(
-            variable=sid,
-            formula=_simplify_formula(formula, state_ids, param_ids),
-        )
-        for sid, formula in odes.items()
-    ]
-    assignment_rules = [
-        AssignmentRule(
-            variable=name,
-            formula=_simplify_formula(formula, state_ids, param_ids),
-        )
-        for name, formula in ar_raw.items()
-    ]
-    events = [
-        EventTrigger(
-            trigger_formula=ev.get("trigger", "false"),
-            assignments=ev.get("assignments", {}),
-            delay=ev.get("delay", 0.0),
-        )
-        for ev in ev_raw
-    ]
-
-    return ODEModel(
-        id=model_id,
-        name=model_name,
-        compartments=compartments,
-        species=species_list,
-        parameters=param_list,
-        rate_rules=rate_rules,
-        assignment_rules=assignment_rules,
-        events=events,
-        notes=notes,
+    override = [k for k, v in (("id", model_id), ("name", model_name), ("notes", notes)) if v]
+    return _build_model(
+        model_dict,
+        {
+            "id": model_id or "model",
+            "name": model_name or "ODE Model",
+            "notes": notes or None,
+            "_override": override,
+        },
     )
 
 
@@ -293,65 +367,88 @@ def from_sympy(
     model_id: str = "model",
     model_name: str = "ODE Model",
     assignment_rules: dict[sp.Symbol, sp.Expr] | None = None,
-    events: list[EventTrigger] | None = None,
+    events: list[Any] | None = None,
     notes: str = "",
+    *,
+    initial_concentrations: dict[sp.Symbol, float] | None = None,
+    species: dict[str, Any] | None = None,
+    compartments: dict[str, Any] | None = None,
+    reactions: list[Any] | dict[str, Any] | None = None,
+    initial_assignments: dict[sp.Symbol, sp.Expr] | None = None,
+    rate_rules: dict[sp.Symbol, sp.Expr] | None = None,
+    algebraic_rules: list[sp.Expr] | None = None,
+    function_definitions: list[Any] | dict[str, Any] | None = None,
+    unit_definitions: list[Any] | dict[str, Any] | None = None,
+    constraints: list[Any] | None = None,
+    **model_attributes: Any,
 ) -> ODEModel:
     """
-    Parse a SymPy symbolic ODE system into an :class:`ODEModel`.
+    Parse a SymPy symbolic system (Convention C) into an :class:`ODEModel`.
 
     Parameters
     ----------
     odes:
-        Mapping from species symbol to its rate expression.
+        Mapping from species symbol to its rate expression (a rate rule).
     params:
         Mapping from parameter symbol to its nominal value.
     inits:
-        Mapping from species symbol to initial condition.
+        Mapping from species symbol to its initial amount.
+
+    Keyword-only arguments added in 0.2 take SymPy expressions or IR objects:
+    ``initial_concentrations``, ``species`` / ``compartments`` (Convention B
+    forms), ``reactions``, ``initial_assignments``, ``rate_rules``,
+    ``algebraic_rules``, ``function_definitions``, ``unit_definitions``,
+    ``constraints``; full :class:`~ode2sbml.model.Event` objects in ``events``;
+    and any other ``ODEModel`` attribute (``sbo_term``, ``annotations``,
+    ``time_units``, ...) through ``**model_attributes``. ``t`` and ``time`` are
+    the time csymbol.
     """
     parameter_units = parameter_units or {}
     species_units = species_units or {}
+    initial_concentrations = initial_concentrations or {}
 
-    state_syms = list(odes.keys())
+    species_spec: dict[str, Any] = {}
+    for sym in odes:
+        sid = str(sym)
+        if sym in initial_concentrations:
+            species_spec[sid] = {"initial_concentration": float(initial_concentrations[sym])}
+        else:
+            species_spec[sid] = {"initial_value": float(inits.get(sym, 0.0))}
+        species_spec[sid]["units"] = species_units.get(sid, "substance")
+    for sym, val in initial_concentrations.items():
+        species_spec.setdefault(str(sym), {"initial_concentration": float(val)})
+    for sid, spec in (species or {}).items():
+        species_spec[str(sid)] = spec
 
-    comp = Compartment(id=compartment, size=compartment_size)
-    species_list = [
-        Species(
-            id=str(sym),
-            compartment=compartment,
-            initial_value=float(inits.get(sym, 0.0)),
-            units=species_units.get(str(sym), "substance"),
+    spec: dict[str, Any] = {
+        "compartments": compartments or {compartment: compartment_size},
+        "species": species_spec,
+        "parameters": {
+            str(sym): {"value": float(val), "units": parameter_units.get(str(sym), "dimensionless")}
+            for sym, val in params.items()
+        },
+        "rate_rules": {**{str(k): v for k, v in odes.items()},
+                       **{str(k): v for k, v in (rate_rules or {}).items()}},
+        "assignment_rules": {str(k): v for k, v in (assignment_rules or {}).items()},
+        "initial_assignments": {str(k): v for k, v in (initial_assignments or {}).items()},
+        "algebraic_rules": list(algebraic_rules or []),
+        "function_definitions": function_definitions,
+        "unit_definitions": unit_definitions,
+        "reactions": reactions,
+        "constraints": constraints,
+        "events": list(events or []),
+    }
+    for k, v in model_attributes.items():
+        if k not in ODEModel.model_fields:
+            raise TypeError(f"from_sympy() got an unexpected keyword argument '{k}'")
+        spec[k] = v
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # keys are produced here, not by the user
+        return _build_model(
+            spec,
+            {"id": model_id, "name": model_name, "notes": notes or None,
+             "_override": ["id", "name"] if "id" not in model_attributes else []},
         )
-        for sym in state_syms
-    ]
-    param_list = [
-        Parameter(
-            id=str(sym),
-            value=float(val),
-            units=parameter_units.get(str(sym), "dimensionless"),
-        )
-        for sym, val in params.items()
-    ]
-    rate_rules = [
-        RateRule(variable=str(sym), formula=_expr_to_formula(expr)) for sym, expr in odes.items()
-    ]
-    ar_list: list[AssignmentRule] = []
-    if assignment_rules:
-        ar_list = [
-            AssignmentRule(variable=str(sym), formula=_expr_to_formula(expr))
-            for sym, expr in assignment_rules.items()
-        ]
-
-    return ODEModel(
-        id=model_id,
-        name=model_name,
-        compartments=[comp],
-        species=species_list,
-        parameters=param_list,
-        rate_rules=rate_rules,
-        assignment_rules=ar_list,
-        events=events or [],
-        notes=notes,
-    )
 
 
 # ---------------------------------------------------------------------------

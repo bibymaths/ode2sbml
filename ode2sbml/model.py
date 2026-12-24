@@ -106,6 +106,23 @@ class CVTerm(BaseModel):
         return v
 
 
+def _sympy_to_text(v: Any) -> Any:
+    """SymPy objects (also as dict keys) → IR formula strings; recurse into containers."""
+    import sympy as sp
+
+    if isinstance(v, sp.Basic):
+        from .converters.mathml_utils import sympy_to_formula
+
+        if isinstance(v, sp.Symbol) and not getattr(v, "definition_url", None):
+            return v.name
+        return sympy_to_formula(v, time_name="t")
+    if isinstance(v, dict):
+        return {_sympy_to_text(k): _sympy_to_text(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return type(v)(_sympy_to_text(x) for x in v)
+    return v
+
+
 class SBase(BaseModel):
     """Attributes and sub-elements common to all SBML components (spec §3.2)."""
 
@@ -140,6 +157,12 @@ class SBase(BaseModel):
     @classmethod
     def _notes(cls, v: Any) -> str | None:
         return v or None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _sympy_inputs(cls, data: Any) -> Any:
+        """Accept SymPy expressions wherever a formula string is expected."""
+        return _sympy_to_text(data)
 
 
 # ---------------------------------------------------------------------------
@@ -264,6 +287,7 @@ class Compartment(SBase):
     @model_validator(mode="before")
     @classmethod
     def _units_follow_dimensions(cls, data: Any) -> Any:
+        data = _sympy_to_text(data)
         # The 0.1.x default "litre" only fits 3-D compartments (rules 20507-20509).
         if isinstance(data, dict) and "units" not in data:
             sd = data.get("spatial_dimensions", 3.0)
@@ -305,6 +329,7 @@ class Species(SBase):
     @model_validator(mode="before")
     @classmethod
     def _legacy(cls, data: Any) -> Any:
+        data = _sympy_to_text(data)
         if isinstance(data, dict) and "initial_value" in data:
             data = dict(data)
             iv = data.pop("initial_value")
@@ -494,6 +519,7 @@ class Reaction(SBase):
     @model_validator(mode="before")
     @classmethod
     def _convenience(cls, data: Any) -> Any:
+        data = _sympy_to_text(data)
         """Accept ``{"A": 2}`` / ``["A"]`` for species lists and a string kinetic law."""
         if not isinstance(data, dict):
             return data
@@ -582,6 +608,7 @@ class Event(SBase):
     @model_validator(mode="before")
     @classmethod
     def _convenience(cls, data: Any) -> Any:
+        data = _sympy_to_text(data)
         if isinstance(data, EventTrigger):
             data = data.to_event_dict()
         if not isinstance(data, dict):
@@ -713,6 +740,7 @@ class ODEModel(SBase):
     @classmethod
     def _migrate(cls, data: Any) -> Any:
         """Convert 0.1.x ``EventTrigger`` objects in ``events``."""
+        data = _sympy_to_text(data)
         if not isinstance(data, dict):
             return data
         data = dict(data)
