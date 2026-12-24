@@ -68,6 +68,11 @@ def _safe(build):
             return None
         if e.has(sp.I, sp.zoo) or isinstance(e, sp.logic.boolalg.Boolean):
             return None
+        # Constants SymPy knows to be non-real (asin(2), (-pi/5)**log(4)) are NaN in SBML,
+        # but SymPy folds them as complex numbers, differently in equivalent forms, and
+        # Piecewise can recurse without end on them (DEC-018).
+        if any(not t.free_symbols and t.is_extended_real is False for t in sp.preorder_traversal(e)):
+            return None
         # SymPy folds constant subtrees exactly; floor(50.0**(50.0**50.0)) would be
         # an integer with ~1e85 digits. Keep literals in float range.
         if any(abs(n) > 1e30 for n in e.atoms(sp.Number) if n.is_finite and n.is_real):
@@ -77,13 +82,32 @@ def _safe(build):
     return f
 
 
+def _compares_a_variable(lhs, rhs) -> bool:
+    """False for a comparison of two constants: SymPy 1.14 can loop forever making
+    ``Piecewise((x, Eq(-1, (-pi/5)**log(4))), (y, True))`` (DEC-018)."""
+    return bool(sp.sympify(lhs).free_symbols | sp.sympify(rhs).free_symbols)
+
+
+def _clear_of_literals(expr, pts) -> bool:
+    """No sample coordinate within 1e-12 (relative) of a float literal in *expr*.
+
+    MathML written by libsbml holds 15 significant digits (DEC-017), so a comparison
+    evaluated exactly at its threshold (``y > 1.8882796607265349`` at y = that value)
+    can flip after the round trip.
+    """
+    lits = [abs(float(n)) for n in expr.atoms(sp.Float) if n.is_finite]
+    return not any(abs(abs(v) - c) <= 1e-12 * max(c, 1.0) for p in pts for v in p for c in lits)
+
+
 def _extend(children):
     unary = st.tuples(st.sampled_from(UNARY), children).map(_safe(lambda t: t[0](t[1])))
     binary = st.tuples(st.sampled_from(BINARY), children, children).map(
         _safe(lambda t: t[0](t[1], t[2]))
     )
-    piecewise = st.tuples(children, children, st.sampled_from(RELATIONS), children, children).map(
-        _safe(lambda t: sp.Piecewise((t[0], t[2](t[3], t[4])), (t[1], True)))
+    piecewise = (
+        st.tuples(children, children, st.sampled_from(RELATIONS), children, children)
+        .filter(lambda t: _compares_a_variable(t[3], t[4]))
+        .map(_safe(lambda t: sp.Piecewise((t[0], t[2](t[3], t[4])), (t[1], True))))
     )
     return st.one_of(unary, binary, piecewise).filter(lambda e: e is not None)
 
@@ -115,7 +139,9 @@ def _num(expr, pt):
     try:
         f = sp.lambdify(SYMS, expr, modules=_MODULES)
         with np.errstate(all="ignore"):
-            v = complex(np.asarray(f(*pt), dtype=float))
+            # np.float64 arguments keep every operation in NumPy: with Python floats,
+            # (-1.8)**z**(1/2) is complex while (-1.8)**sqrt(z) is NaN.
+            v = complex(np.asarray(f(*map(np.float64, pt)), dtype=float))
     except (ZeroDivisionError, OverflowError, TypeError, ValueError, RecursionError, NameError):
         return None
     return v
@@ -151,6 +177,7 @@ SETTINGS = settings(
 @SETTINGS
 @given(expr=exprs, pts=st.lists(points, min_size=3, max_size=3))
 def test_sympy_mathml_libsbml_round_trip(expr, pts):
+    assume(_clear_of_literals(expr, pts))
     node = sympy_to_astnode(expr)
     assert node is not None, "libsbml rejected the generated MathML"
     assert libsbml.writeMathMLToString(node)
@@ -162,6 +189,7 @@ def test_sympy_mathml_libsbml_round_trip(expr, pts):
 @given(expr=exprs, pts=st.lists(points, min_size=3, max_size=3))
 def test_formula_string_round_trip(expr, pts):
     """The formula text written by the reader parses back to the same expression."""
+    assume(_clear_of_literals(expr, pts))
     text = astnode_to_formula(sympy_to_astnode(expr))
     back = parse_formula(text, component_ids={"x", "y", "z"})
     assert _equal(expr, back, pts), f"{expr}  →  {text!r}  →  {back}"
@@ -179,6 +207,7 @@ def test_formula_string_round_trip(expr, pts):
     pts=st.lists(points, min_size=3, max_size=3),
 )
 def test_boolean_round_trip(a, b, rel, op, c, d, rel2, pts):
+    assume(_compares_a_variable(a, b) and _compares_a_variable(c, d))
     try:
         cond = op(rel(a, b), rel2(c, d))
         assume(cond not in (sp.true, sp.false))
@@ -186,5 +215,6 @@ def test_boolean_round_trip(a, b, rel, op, c, d, rel2, pts):
     except TypeError:  # comparing a non-real constant: not expressible in SBML
         assume(False)
     assume(not expr.has(sp.I, sp.zoo))
+    assume(_clear_of_literals(expr, pts))
     back = astnode_to_sympy(sympy_to_astnode(expr))
     assert _equal(expr, back, pts), f"{expr}  →  {back}"

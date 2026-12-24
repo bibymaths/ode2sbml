@@ -28,3 +28,27 @@ representation that round-trips. For `e-notation` `<cn>`, the value read should 
 
 **Impact.** Tools that convert to and from SBML (here: ode2sbml round trips) cannot be lossless.
 Parameter values estimated to full precision are silently rounded when the model is saved.
+
+## SymPy: `Piecewise` with a constant complex comparison never returns
+
+**Repository:** sympy/sympy · **Found with:** SymPy 1.14.0, Python 3.12, Linux x86-64
+
+**Summary.** Building a `Piecewise` whose condition compares two numbers, one of them a complex-valued
+power, runs until the C stack overflows (segmentation fault after several minutes, or a hang).
+
+**Reproducer.**
+```python
+import sympy as sp
+from sympy.core.relational import _canonical_coeff
+
+x, y = sp.symbols("x y")
+d = (-sp.pi / 5) ** sp.log(4)          # complex: negative base, irrational exponent
+print(_canonical_coeff(sp.Eq(-1, d)))  # Eq(1, zoo*(-1 - (-pi/5)**log(4)))  -- zoo is wrong
+sp.Piecewise((x, sp.Eq(-1, d)), (y, True))  # never returns
+```
+
+**Expected.** `_canonical_coeff` leaves the relational unchanged (or returns `False`, since
+|d| ≈ 0.53), and `Piecewise` returns promptly.
+
+**Notes.** `Eq(-1, d)` itself, `.canonical`, `.simplify()` and `(d + 1).is_zero` all return at once;
+only `_canonical_coeff` (used by `_piecewise_collapse_arguments`) produces `zoo`.
