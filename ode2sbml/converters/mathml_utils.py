@@ -118,6 +118,18 @@ class units(sp.Function):  # noqa: N801 - formula syntax
     nargs = 2
 
 
+def _n_ary(fn, name: str):
+    """max/min need at least one argument: with none they are undefined (spec §3.4.1 p. 21),
+    while SymPy would silently return its identity element (-oo / oo)."""
+
+    def call(*args):
+        if not args:
+            raise ValueError(f"{name}() needs at least one argument (spec §3.4.1 p. 21).")
+        return fn(*args)
+
+    return call
+
+
 _BUILTIN_CALLS: dict[str, object] = {
     # name in formula -> SymPy callable
     "delay": _DELAY,
@@ -131,10 +143,10 @@ _BUILTIN_CALLS: dict[str, object] = {
     "power": sp.Pow,
     "ceil": sp.ceiling,
     "root": lambda n, x: sp.root(x, n),
-    "Max": sp.Max,
-    "Min": sp.Min,
-    "max": sp.Max,
-    "min": sp.Min,
+    "Max": _n_ary(sp.Max, "Max"),
+    "Min": _n_ary(sp.Min, "Min"),
+    "max": _n_ary(sp.Max, "max"),
+    "min": _n_ary(sp.Min, "min"),
     "piecewise": None,  # handled by _piecewise_l3 below
 }
 

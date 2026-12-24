@@ -510,6 +510,17 @@ class KineticLaw(SBase):
     formula: str | None = None
     local_parameters: list[LocalParameter] = Field(default_factory=list)
 
+    @model_validator(mode="after")
+    def _unique_local_ids(self) -> KineticLaw:
+        ids = [lp.id for lp in self.local_parameters]
+        dup = sorted({i for i in ids if ids.count(i) > 1})
+        if dup:
+            raise ValueError(
+                f"Duplicate local parameter id(s) {dup} in one kinetic law (spec §3.3.1 p. 18, "
+                "rule 10303)."
+            )
+        return self
+
 
 class Reaction(SBase):
     id: str

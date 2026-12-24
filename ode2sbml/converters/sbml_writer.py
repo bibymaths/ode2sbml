@@ -252,7 +252,7 @@ def _add_initial_assignment(model: libsbml.Model, ia: InitialAssignment, ctx: _C
     x = model.createInitialAssignment()
     _check(x.setSymbol(ia.symbol), f"setSymbol({ia.symbol})")
     if ia.id is not None:
-        _check(x.setId(ia.id), "setId")
+        _check(x.setIdAttribute(ia.id), "setIdAttribute")  # getId() is the symbol
     _set_sbase(x, ia, ctx, ia.id)
     _set_math(x, ctx.math(ia.formula, f"InitialAssignment({ia.symbol})"), "InitialAssignment")
 
@@ -270,7 +270,7 @@ def _add_rule(model: libsbml.Model, rule, ctx: _Ctx) -> None:
     if not isinstance(rule, AlgebraicRule):
         _check(r.setVariable(rule.variable), f"setVariable for {what}")
     if rule.id is not None:
-        _check(r.setId(rule.id), "setId")
+        _check(r.setIdAttribute(rule.id), "setIdAttribute")  # getId() is the variable
     _set_sbase(r, rule, ctx, rule.id)
     _set_math(r, ctx.math(rule.formula, what), what)
 
@@ -351,7 +351,7 @@ def _add_event(model: libsbml.Model, ev: Event, ctx: _Ctx) -> None:
         ea = e.createEventAssignment()
         _check(ea.setVariable(a.variable), f"setVariable({a.variable})")
         if a.id is not None:
-            _check(ea.setId(a.id), "setId")
+            _check(ea.setIdAttribute(a.id), "setIdAttribute")  # getId() is the variable
         _set_sbase(ea, a, ctx, a.id)
         _set_math(ea, ctx.math(a.formula, f"EventAssignment({a.variable})"), "EventAssignment")
 
