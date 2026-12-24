@@ -79,3 +79,51 @@ def test_validator_agrees_with_every_syntactic_case():
         (out / "syntactic.json").write_text(json.dumps(payload, indent=1))
     bad = {r["case"]: r["reason"] for r in payload["cases"] if not r["passed"]}
     assert payload["cases"] and bad == {}
+
+
+#: Spec sections whose *simulation* semantics the writer must preserve, and the SBML Test Suite
+#: tags (component or test tags of the case) that exercise them. Spec of record: SBML L3V2
+#: Core Release 2; the coverage matrix cites these ids.
+SPEC_TAGS: dict[str, tuple[str, ...]] = {
+    "§3.4.1 MathML operators (p. 20)": ("L3v2MathML", "UncommonMathML"),
+    "§3.4.4 boolean/numeric swap (p. 24)": ("BoolNumericSwap",),
+    "§3.4.6 csymbol time (p. 25)": ("CSymbolTime",),
+    "§3.4.6 csymbol avogadro (p. 25)": ("CSymbolAvogadro",),
+    "§3.4.6 csymbol delay (p. 26)": ("CSymbolDelay",),
+    "§3.4.6 csymbol rateOf (p. 26)": ("CSymbolRateOf",),
+    "§3.4.8 initial values (p. 28)": ("InitialAssignment", "InitialValueReassigned"),
+    "§4.3 FunctionDefinition (p. 40)": ("FunctionDefinition",),
+    "§4.5 compartments (p. 46)": ("0D-Compartment", "NonUnityCompartment", "NonConstantCompartment",
+                                  "MultiCompartment"),
+    "§4.6.5 amount/concentration, Table 5 (p. 51)": ("HasOnlySubstanceUnits", "Concentration", "Amount"),
+    "§4.6.6 boundaryCondition and constant (p. 51)": ("BoundaryCondition", "ConstantSpecies"),
+    "§4.6.8 variable compartment size (p. 53)": ("NonConstantCompartment", "VolumeConcentrationRates"),
+    "§4.9.2 algebraic rules (p. 61)": ("AlgebraicRule",),
+    "§4.9.3 assignment rules (p. 62)": ("AssignmentRule",),
+    "§4.9.4 rate rules (p. 63)": ("RateRule",),
+    "§4.11.3 variable stoichiometry (p. 71)": ("AssignedVariableStoichiometry", "AssignedConstantStoichiometry",
+                                                "SpeciesReferenceInMath"),
+    "§4.11.6 local parameters (p. 75)": ("LocalParameters",),
+    "§4.11.7 reaction rates in species ODEs (p. 77)": ("Reaction", "NonUnityStoichiometry", "ReversibleReaction"),
+    "§4.11.7 conversion factors (p. 78)": ("ConversionFactors",),
+    "§4.12.7 event execution (p. 89)": ("EventNoDelay", "EventWithDelay", "EventPriority", "EventIsPersistent",
+                                        "EventIsNotPersistent", "EventT0Firing", "EventUsesTriggerTimeValues",
+                                        "EventUsesAssignmentTimeValues", "RandomEventExecution"),
+}
+
+
+@pytest.mark.parametrize("section", list(SPEC_TAGS), ids=list(SPEC_TAGS))
+def test_spec_semantics_by_tag(results, section):
+    """Every in-scope case exercising *section* passes: simulated within the case's
+    tolerances after the round trip, or, where libroadrunner cannot simulate it, written
+    structurally equivalent (DEC-020). At least one such case exists."""
+    tags = set(SPEC_TAGS[section])
+    rows = [r for r in results if r["in_scope"] and tags & set(r["tags"])]
+    assert rows, f"no in-scope test-suite case is tagged {sorted(tags)}"
+    bad = {
+        r["id"]: r["reason"] or r["equivalence"]
+        for r in rows
+        if not (r["passed"] if r["reference"] == "pass" else r["equivalence"] == "equivalent")
+        and r["id"] not in KNOWN_EXCEPTIONS
+    }
+    assert bad == {}
