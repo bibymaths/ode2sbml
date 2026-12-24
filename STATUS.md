@@ -97,10 +97,13 @@ Branch: `feat/l3v2-core-completion`.
 - PEtab v2 export (DEC-021), `--petab-version`, tested tutorial (5223f70); prior art (f4eef46).
 - AMICI's sdist would not build with this machine's toolchain (`/usr/bin/ranlib` cannot load
   `libbfd-2.20.51…so`). The owner asked for a pixi env; it uses conda-forge's toolchain (c6025d5).
+- Owner: move to the latest Python. Python ≥ 3.12, CI 3.12–3.15, development on 3.15; three floors
+  raised; lock upgraded (DEC-022, 193edd3).
 
 ## Current numbers
-- Tests: 320 passed (py3.12, latest deps + `[petab2]`), coverage 93% (`_petab_v2` 91%, petab_writer 94%,
-  cli 87%). py3.10 floors: 301 passed, 4 skipped (v2, roadrunner), coverage 89% there.
+- Python ≥ 3.12 (DEC-022). Tests: 320 passed on 3.15.2 (latest deps + `[petab2]`), coverage 93%
+  (`_petab_v2` 91%, petab_writer 94%, cli 87%). Floors on 3.12: 303 passed, 3 skipped. Smoke (pixi,
+  3.15): 3/3.
 - Property tests: seeds 1–360 swept; every failure found was fixed (DEC-017, DEC-018; the `quotient` bug).
 - SBML Test Suite 3.5.0: 1823 semantic cases; 1533 in scope; reference passes 1485; round trips A, B, C
   each 1485/1485 with 0 new libsbml errors; 48/48 delay cases structurally equivalent; syntactic
