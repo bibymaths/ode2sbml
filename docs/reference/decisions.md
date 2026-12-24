@@ -91,3 +91,54 @@ All IR classes use `extra="forbid"`. A misspelt attribute such as `inital_amount
 silently ignored, and the model would differ from the user's intent. 0.1.x keys that changed (for
 example `initial_value`, `trigger_formula`) are mapped explicitly before validation.
 *Spec §4 (attribute sets per class).*
+
+**DEC-011 — 2026-12-24 — How formula text names constants that a component id shadows.**
+In the formula syntax a declared component id always wins over a built-in name, and SBML lets a
+model declare ids such as `pi`, `nan` or `True` (test-suite cases 01813, 01815, 01819 do). The
+formula printer therefore writes each constant with the first spelling no id in scope shadows:
+NaN as `nan`, `NaN`, `notanumber`; infinity as `oo`, `inf`, `infinity`, `INF`; `pi`;
+`exponentiale`; `true`/`True`; `false`/`False`. If all spellings are taken it writes
+`constant(name)`, which `parse_formula` always reads as the constant, unless a FunctionDefinition
+is itself called `constant`. Python keywords used as ids (`lambda`, `in`, ...) are identifiers.
+*Spec §3.1.7 p. 14 (SId syntax), §3.4.3 p. 23 (MathML constants).*
+
+**DEC-012 — 2026-12-24 — Complex values and `re`/`im`.**
+SBML has no complex numbers, but SymPy produces them in two ways:
+- For symbols without a `real` assumption, SymPy rewrites expressions such as `Abs(exp(x))` to
+  `exp(re(x))`. Every SBML quantity is real, so the writer replaces `re(a)` with `a` and `im(a)`
+  with `0`. This is exact.
+- When an expression is built, SymPy folds constant sub-expressions such as `asin(2.0)` or
+  `sqrt(-1)` into complex numbers. The writer raises a `ValueError` that names the problem. It does
+  not silently emit `<imaginaryi/>`, which libsbml rejects. (`asin(x)` for a variable `x` is
+  unaffected.)
+
+*Spec §3.4.1 p. 21 (operator list; no complex numbers).*
+
+**DEC-013 — 2026-12-24 — Benchmark reference and comparison.**
+- **Reference.** libroadrunner simulates the original L3V2 file. `reference = pass` means its
+  output matches `results.csv`.
+- **Settings.** The reference and the round trip use the same integrator settings: CVODE BDF,
+  rtol 1e-10, atol 1e-14, fixed output steps, at most 200 000 steps.
+- **Comparison.** At every point and column, `|sim − expected| ≤ atol + rtol·|expected|`, with the
+  case's `absolute`/`relative` settings. NaN matches NaN, and ±inf matches the same infinity.
+- **Output.** Concentration-listed species are selected as `[S]`, everything else by id.
+- **Scope.** The filter excludes a case that has no L3V2 file, lists `packagesPresent`, has a
+  package-prefixed tag (`comp:`, `fbc:`), or has a testType other than TimeCourse.
+
+*Standing order §6.*
+
+**DEC-014 — 2026-12-24 — Names of csymbols read from SBML.**
+`from_sbml` keeps the name the document gives its time (or avogadro) csymbol if that name is a
+valid SId and not a model id; otherwise it uses `time`, then `t`, then `time_1`, ... The chosen name
+becomes `ODEModel.time_symbols`, so write → read → write is byte-stable.
+*Spec §3.4.6 p. 25.*
+
+**DEC-015 — 2026-12-24 — Unknown Convention B keys.**
+Unknown keys give a `UserWarning` and are ignored. 0.1.x ignored them silently, so an error would
+break existing callers (standing order §3). A warning still catches typos.
+
+**DEC-016 — 2026-12-24 — Untyped `<cn>` literals read back as reals.**
+An untyped `<cn>2</cn>` is a real (MathML default), and the reader writes it as `2.0` in formula
+text. `<cn type="integer">2</cn>` is written as `2`. Writing back reproduces the original `cn`
+type, so integer and real literals round-trip exactly.
+*Spec §3.4.2 p. 22.*
