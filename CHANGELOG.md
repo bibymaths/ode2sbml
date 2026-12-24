@@ -28,6 +28,7 @@
 - *(emitter)* No pydantic deprecation warning from to_python
 - *(build)* The sdist and the wheel contain the package; track test fixtures
 - *(benchmark)* Seed libroadrunner before loading, so t0 delayed events fire once
+- *(petab)* Read the petab version from its metadata, not petab.__version__
 
 ### 📚 Documentation
 
