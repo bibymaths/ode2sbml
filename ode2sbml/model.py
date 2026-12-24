@@ -967,6 +967,10 @@ class ODEModel(SBase):
         comps = {c.id for c in self.compartments}
         species = {s.id for s in self.species}
         params = {p.id: p for p in self.parameters}
+        if self.species and not self.compartments:
+            raise ValueError(
+                "A model with species must define at least one compartment (rule 20204)."
+            )
         for s in self.species:
             if s.compartment not in comps:
                 raise ValueError(

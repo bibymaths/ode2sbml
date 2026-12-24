@@ -2093,9 +2093,8 @@ def test_appendix_a_ir_validator_rules(rule):
 
 
 def test_appendix_a_20204_species_need_a_compartment():
-    """Appendix A rule 20204 (p. 160): a model with species needs a compartment; the IR
-    reports the missing reference (20601, the rule libsbml raises alongside)."""
-    with pytest.raises(ValueError, match="20601"):
+    """Appendix A rule 20204 (p. 160): a model with species must define a compartment."""
+    with pytest.raises(ValueError, match="20204"):
         _model(compartments=[], species=[Species(id="S", compartment="c", initial_amount=1)])
 
 
