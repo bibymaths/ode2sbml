@@ -140,34 +140,75 @@ def _upconvert(doc: libsbml.SBMLDocument, report: ReadReport) -> libsbml.SBMLDoc
 # ---------------------------------------------------------------------------
 
 
+_BQ_NS = ("http://biomodels.net/biology-qualifiers/", "http://biomodels.net/model-qualifiers/")
+_HISTORY_NS = ("http://purl.org/dc/elements/1.1/", "http://purl.org/dc/terms/")
+
+
+def _rdf_is_modelled(rdf: libsbml.XMLNode, sobj: libsbml.SBase) -> bool:
+    """True when the IR (flat CVTerms, model history) represents *rdf* completely.
+
+    That is: one ``rdf:Description`` about this element, whose children are
+    BQB/BQM qualifiers holding one flat ``rdf:Bag`` of ``rdf:li rdf:resource``, plus
+    ``dc:creator``/``dcterms:created``/``dcterms:modified`` on the model only.
+    Anything else (nested terms, history on other elements, other RDF) is kept
+    verbatim instead (DEC-005).
+    """
+    elems = [rdf.getChild(i) for i in range(rdf.getNumChildren()) if rdf.getChild(i).isElement()]
+    if len(elems) != 1 or elems[0].getName() != "Description":
+        return False
+    desc = elems[0]
+    about = desc.getAttrValue("about", _RDF_NS)
+    if sobj.isSetMetaId() and about != f"#{sobj.getMetaId()}":
+        return False
+    is_model = sobj.getTypeCode() == libsbml.SBML_MODEL
+    for i in range(desc.getNumChildren()):
+        q = desc.getChild(i)
+        if not q.isElement():
+            continue
+        if q.getURI() in _HISTORY_NS:
+            if not is_model:
+                return False
+            continue
+        if q.getURI() not in _BQ_NS:
+            return False
+        inner = [q.getChild(j) for j in range(q.getNumChildren()) if q.getChild(j).isElement()]
+        if len(inner) != 1 or inner[0].getName() != "Bag":
+            return False
+        bag = inner[0]
+        for j in range(bag.getNumChildren()):
+            li = bag.getChild(j)
+            if not li.isElement():
+                continue
+            if li.getName() != "li" or li.getNumChildren() or not li.getAttrValue("resource", _RDF_NS):
+                return False
+    return True
+
+
 def _annotation_parts(sobj: libsbml.SBase) -> tuple[list[CVTerm], str | None]:
     """MIRIAM CVTerms + the rest of the annotation, kept verbatim (DEC-005)."""
     if not sobj.isSetAnnotation():
         return [], None
-    cvs: list[CVTerm] = []
-    nested = False
-    for i in range(sobj.getNumCVTerms()):
-        cv = sobj.getCVTerm(i)
-        if cv.getNumNestedCVTerms():
-            nested = True
-        if cv.getQualifierType() == libsbml.BIOLOGICAL_QUALIFIER:
-            q = _BQB.get(cv.getBiologicalQualifierType())
-        else:
-            q = _BQM.get(cv.getModelQualifierType())
-        res = [cv.getResourceURI(j) for j in range(cv.getNumResources())]
-        if q and res:
-            cvs.append(CVTerm(qualifier=q, resources=res))
-        else:
-            nested = True
     ann = sobj.getAnnotation()
+    modelled = True
     rest = []
     for i in range(ann.getNumChildren()):
         child = ann.getChild(i)
-        if child.getURI() == _RDF_NS and child.getName() == "RDF" and not nested:
-            continue  # represented by CVTerms / ModelHistory
+        if child.getURI() == _RDF_NS and child.getName() == "RDF":
+            if _rdf_is_modelled(child, sobj):
+                continue  # represented by CVTerms / ModelHistory
+            modelled = False
         rest.append(child.toXMLString())
-    if nested:
-        cvs = []  # the RDF is kept verbatim below instead
+    cvs: list[CVTerm] = []
+    if modelled:
+        for i in range(sobj.getNumCVTerms()):
+            cv = sobj.getCVTerm(i)
+            if cv.getQualifierType() == libsbml.BIOLOGICAL_QUALIFIER:
+                q = _BQB.get(cv.getBiologicalQualifierType())
+            else:
+                q = _BQM.get(cv.getModelQualifierType())
+            res = [cv.getResourceURI(j) for j in range(cv.getNumResources())]
+            if q and res:
+                cvs.append(CVTerm(qualifier=q, resources=res))
     return cvs, ("".join(rest) or None)
 
 

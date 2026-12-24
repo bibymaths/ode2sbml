@@ -144,3 +144,28 @@ class TestODEModel:
         )
         assert len(m.assignment_rules) == 1
         assert m.assignment_rules[0].variable == "y"
+
+
+def test_json_written_by_0_1_3_still_loads():
+    """Standing order §3: 0.1.x IR JSON must load. The fixture was written by 0.1.3 (main @ abf6f40)."""
+    from pathlib import Path
+
+    import libsbml
+
+    from ode2sbml.converters.sbml_writer import model_to_sbml_string
+    from tests.helpers import sbml_errors
+
+    text = (Path(__file__).parent / "fixtures" / "legacy_0_1_3_model.json").read_text()
+    m = ODEModel.model_validate_json(text)
+    assert m.schema_version == "0.2"
+    assert m.species[0].initial_amount == 2.0
+    assert m.events[0].trigger.formula == "t >= 5"
+    assert m.events[0].delay.formula == "0.5"
+    # 0.1.3 wrote constant=true on an assignment-rule target; migrated per DEC-007
+    v = next(p for p in m.parameters if p.id == "v")
+    assert v.constant is False
+    assert sbml_errors(libsbml.readSBMLFromString(model_to_sbml_string(m))) == []
+    # and the dict route behaves the same
+    import json
+
+    assert ODEModel.model_validate(json.loads(text)).model_dump() == m.model_dump()
