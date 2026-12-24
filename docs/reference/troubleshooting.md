@@ -48,5 +48,5 @@ This is expected when the IR has no parameters. The PEtab writer avoids creating
 
 Unit warnings often mean the model is structurally valid but units are under-specified or inconsistent. Define parameter units and inspect species units.
 
-!!! flame "Do not ignore errors"
+!!! note "Do not ignore errors"
     Warnings may be acceptable during early modeling. `Error` and `Fatal` diagnostics should block release, publication, or downstream fitting.

@@ -68,5 +68,5 @@ The CLI inspects the input Python file in this order:
 2. `odes` dictionary whose keys are SymPy objects → Convention C.
 3. callable named `model`, `ode`, `f`, or `rhs` → Convention A.
 
-!!! flame "Failure mode"
+!!! note "Failure mode"
     If Convention A is detected but `state_vars` is missing, conversion fails. Define `state_vars` explicitly because the AST parser cannot infer biological state names safely.

@@ -65,5 +65,5 @@ model = {
 }
 ```
 
-!!! flame "Best default"
+!!! note "Best default"
     Use Convention B for published examples, tests, and tutorials. It is explicit, readable, and avoids AST parsing ambiguity.

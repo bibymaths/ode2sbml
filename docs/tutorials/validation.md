@@ -46,7 +46,7 @@ xml = model_to_sbml_string(ir)
 messages = validate_sbml_string(xml, raise_on_error=False)
 ```
 
-!!! flame "CI gate"
+!!! note "CI gate"
     Add SBML validation to CI. A converter that writes XML but fails consistency checks is not production-ready.
 
 ## Typical issues

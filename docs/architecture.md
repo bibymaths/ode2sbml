@@ -67,7 +67,7 @@ ode2sbml/
 | `annotations.py` | Provides SBO constants and MIRIAM annotation helpers. |
 | `cli.py` | Provides `convert` and `validate` commands. |
 
-!!! flame "Design invariant"
+!!! note "Design invariant"
     All import formats should converge to the same IR. Exporters should depend on `ODEModel`, not on the original input convention.
 
 ## Export path

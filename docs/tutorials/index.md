@@ -22,5 +22,5 @@ Then, by topic:
 
 Every Python block in these pages runs in the test suite (`tests/test_docs_examples.py`).
 
-!!! flame "Practical rule"
+!!! note "Practical rule"
     Start with a minimal one-species model, validate the SBML, then scale to larger systems. Debugging a 200-equation model before validating the conversion pipeline is wasted time.

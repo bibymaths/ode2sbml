@@ -1,0 +1,7 @@
+* text=auto
+*.sh text eol=lf
+# SBML Test Suite fixtures and the spec examples are compared byte for byte
+tests/fixtures/** -text
+*.pdf binary
+*.png binary
+*.ico binary

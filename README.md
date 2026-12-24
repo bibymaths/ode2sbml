@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/bibymaths/ode2sbml/main/docs/assets/logo.png" width="300" alt="ode2sbml logo">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bibymaths/ode2sbml/main/docs/assets/brand/wordmark-dark.svg">
+    <img alt="ode2sbml" src="https://raw.githubusercontent.com/bibymaths/ode2sbml/main/docs/assets/brand/wordmark-light.svg" width="620">
+  </picture>
 </p>
-
-**Convert Python ODE models to SBML Level 3 Version 2 and PEtab, and read SBML back.**
 
 [![CI](https://github.com/bibymaths/ode2sbml/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bibymaths/ode2sbml/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/ode2sbml.svg)](https://pypi.org/project/ode2sbml/)
@@ -10,13 +11,16 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Coverage](https://raw.githubusercontent.com/bibymaths/ode2sbml/main/coverage.svg)](https://github.com/bibymaths/ode2sbml)
 
+<!-- --8<-- [start:body] -->
+**Convert Python ODE models to SBML Level 3 Version 2 and PEtab, and read SBML back.**
+
 `ode2sbml` turns models written in Python into valid
 [SBML Level 3 Version 2 Core](https://doi.org/10.1515/jib-2019-0021) files and
 [PEtab](https://petab.readthedocs.io) v1 or v2 bundles for parameter estimation. A model can be
 a SciPy-style right-hand-side function, a dict of formulas, or SymPy expressions. All three become
 one Pydantic model (`ODEModel`), which is also what `from_sbml` gives you when it reads SBML.
 
-## [Documentation](https://bibymaths.github.io/ode2sbml/)
+Documentation: <https://bibymaths.github.io/ode2sbml/>
 
 ## Install
 
@@ -47,7 +51,7 @@ From the command line, with a model in a Python file:
 
 ```bash
 cat > decay.py <<'EOF'
-model = {"species": {"x": 1.0}, "parameters": {"k": 0.2}, "odes": {"x": "-k*x"}}
+model = {"species": {"x": 1.0}, "parameters": {"k": {"value": 0.2, "units": "per_second"}}, "odes": {"x": "-k*x"}}
 EOF
 ode2sbml convert decay.py --output decay.xml
 ode2sbml validate decay.xml
@@ -105,6 +109,8 @@ Upgrading from 0.1? See the [migration note](https://bibymaths.github.io/ode2sbm
 - [libsbml Python API](https://sbml.org/software/libsbml/)
 - [sbmlmath documentation](https://sbmlmath.readthedocs.io)
 - [PEtab documentation](https://petab.readthedocs.io)
+
+<!-- --8<-- [end:body] -->
 
 ## License
 
