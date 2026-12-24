@@ -62,5 +62,5 @@
       "scheme": "doi"
     }
   ],
-  "notes": "Requires Python >= 3.12. Built on python-libsbml >= 5.20.4, sympy >= 1.12, sbmlmath >= 0.5 and petab >= 0.7 (PEtab v2 export: petab >= 0.10 and scipy, extra [petab2]). Cite the specific version DOI for reproducibility."
+  "notes": "Requires Python >= 3.12. Built on python-libsbml >= 5.22.0, sympy >= 1.12, sbmlmath >= 0.5 and petab >= 0.7 (PEtab v2 export: petab >= 0.10 and scipy, extra [petab2]). Cite the specific version DOI for reproducibility."
 }

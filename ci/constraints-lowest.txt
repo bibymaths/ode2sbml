@@ -3,7 +3,7 @@
 # oldest supported Python, so the floors are tested, not guessed (fixes D9).
 # tests/test_regressions.py::test_D9_floors_match_lowest_constraints_file keeps
 # this file and pyproject.toml in sync.
-python-libsbml==5.20.4
+python-libsbml==5.22.0
 sympy==1.12
 sbmlmath==0.5.0
 petab==0.7.0

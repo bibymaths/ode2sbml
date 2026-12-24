@@ -70,7 +70,7 @@ flag is migrated to `false` rather than rejected. For new input, an explicit `co
 target is an error (rules 20903, 20904, 21212), and a default `constant` is switched to `False`.
 *Standing order §3 (backward compatibility); spec §3.4.10 p. 30.*
 
-**DEC-008 — 2026-12-24 — Where the dependency floors are tested.** *(Superseded for Python versions and three floors by DEC-022.)*
+**DEC-008 — 2026-12-24 — Where the dependency floors are tested.** *(Superseded for Python versions and three floors by DEC-022, and for python-libsbml by DEC-024.)*
 sbmlmath ≥ 0.6 needs Python ≥ 3.11 and petab ≥ 0.9 needs Python ≥ 3.12, so on Python 3.10 the newest
 installable releases are sbmlmath 0.5.0 and petab 0.7.0. The floors are therefore sbmlmath 0.5.0 and
 petab 0.7.0. The other floors (python-libsbml 5.20.4, which sbmlmath requires; pydantic 2.10, which
@@ -286,3 +286,16 @@ simulate, and are already listed as equivalence cases. Test:
 `tests/test_benchmark_runner.py::test_simulations_with_random_event_order_are_reproducible`.
 
 *Benchmark method; it changes no tolerance and no expected result.*
+
+**DEC-024 — 2026-12-24 — python-libsbml ≥ 5.22.0.**
+Spec §3.2.2 (p. 15) makes `name` an optional string with no syntax rules. python-libsbml 5.20.4 up to
+5.21.2 returns `LIBSBML_INVALID_ATTRIBUTE_VALUE` from `setName` on a SpeciesReference or
+ModifierSpeciesReference whose name is not a valid SId (for example "sr name"). Those releases
+read such a name but cannot write it. 5.22.0 (2026-12-02) accepts it. The IR has names on species
+references since 0.2, and the floors job on Python 3.12 failed `test_s3_2_every_component_carries_sbase_content`,
+`test_s3_2_4_sbo_term` and `test_s5_2_3_table_6_sbo_on_every_class`. The owner chose to raise the floor
+rather than add a version-specific error or an XML patch. The floor is python-libsbml 5.22.0 in
+`pyproject.toml` and `ci/constraints-lowest.txt`. sbmlmath (≥ 5.20.4) and petab (≥ 5.17) allow it, and
+the pixi env already resolves 5.22.0. The bug is fixed upstream, so no upstream issue was filed.
+
+*Standing order §11: a dependency floor change, decided by the owner.*

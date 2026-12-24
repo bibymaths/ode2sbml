@@ -25,7 +25,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 dependencies = [
-    "python-libsbml>=5.20.4",
+    "python-libsbml>=5.22.0",
     "sympy>=1.12",
     "sbmlmath>=0.5.0",
     "petab>=0.7.0",
