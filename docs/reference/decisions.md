@@ -271,3 +271,18 @@ already need Python ≥ 3.12. On 3.10 and 3.11, PEtab v2 export could not work a
   simulator stays a released version.
 
 *Standing order §11: a change to supported Python versions, decided by the owner.*
+
+**DEC-023 — 2026-12-24 — A fixed random seed for benchmark simulations.**
+Spec §4.12.7 (p. 90) leaves the order of simultaneous events with equal priority to chance, and
+libroadrunner draws it at random. Sixteen test-suite cases carry the tag `RandomEventExecution`.
+One of them, 00966, checks the randomness itself with a χ² test that the suite says fails about once
+in 50 000 runs. Without a seed, one audit run of 00966 failed the Convention C round trip and five
+reruns of the same code passed. The benchmark is a release gate and `benchmark.md` must come from
+the release commit, so a run has to be repeatable. `runner.SEED = 20190329` (the date of Release 2)
+is set on every RoadRunner instance, and the seed is recorded in `results.json` and
+`benchmark.md`. With this seed, every in-scope `RandomEventExecution` case whose reference passes
+also passes all three round trips. 01592 and 01593 use `delay`, which libroadrunner cannot
+simulate, and are already listed as equivalence cases. Test:
+`tests/test_benchmark_runner.py::test_simulations_with_random_event_order_are_reproducible`.
+
+*Benchmark method; it changes no tolerance and no expected result.*

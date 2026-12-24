@@ -179,11 +179,17 @@ def read_expected(path: Path) -> tuple[list[str], list[list[float]]]:
     return header, rows
 
 
+# Fixed seed for libroadrunner's random choice between simultaneous events of equal priority
+# (spec §4.12.7, p. 90; suite tag RandomEventExecution), so a run can be repeated exactly.
+SEED = 20190329
+
+
 def simulate(sbml: str, st: Settings, columns: list[str]) -> list[list[float]]:
     import roadrunner
 
     roadrunner.Logger.setLevel(roadrunner.Logger.LOG_ERROR)
     rr = roadrunner.RoadRunner(sbml)
+    rr.setSeed(SEED)
     integ = rr.getIntegrator()
     for k, v in INTEGRATOR.items():
         integ.setValue(k, v)
@@ -437,7 +443,8 @@ def main(argv: list[str] | None = None) -> int:
     rows = run_all(dirs, args.jobs)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    payload = {"versions": versions(), "integrator": INTEGRATOR, "seconds": time.time() - t0, "cases": rows}
+    payload = {"versions": versions(), "integrator": INTEGRATOR, "seed": SEED,
+               "seconds": time.time() - t0, "cases": rows}
     (out / "results.json").write_text(json.dumps(payload, indent=1))
     with open(out / "results.csv", "w") as f:
         cols = ["id", "in_scope", "exclusion", "stage", "reference", "roundtrip_a", "roundtrip_b",

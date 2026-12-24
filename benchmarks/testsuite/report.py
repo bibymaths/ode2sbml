@@ -103,7 +103,7 @@ def render(payload: dict, raw_link: str, syntactic: dict | None = None) -> str:
         "",
         "Integrator settings (all simulations): "
         + ", ".join(f"`{k}={val}`" for k, val in payload["integrator"].items())
-        + ".",
+        + (f"; random seed `{payload['seed']}` (DEC-023)." if "seed" in payload else "."),
         "",
         (f"Raw results: [{raw_link}]({raw_link}) (one JSON row per case)."
          if raw_link.startswith("http") else
