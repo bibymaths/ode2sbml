@@ -28,6 +28,7 @@ from .model import (
     Parameter,
     RateRule,
     Species,
+    _sympy_to_text,
 )
 
 # ---------------------------------------------------------------------------
@@ -87,7 +88,13 @@ def from_function(
     Parse a scipy-style ODE function into an :class:`ODEModel`.
 
     The function must have signature ``func(t, y, p)`` or ``func(t, y)``
-    where ``y`` is the state vector and ``p`` is the parameter vector.
+    where ``y`` is the state vector and ``p`` is the parameter vector. The first
+    argument is the time csymbol, whatever its name. Calls such as ``np.exp(x)`` or
+    ``math.sin(t)`` are read as ``exp(x)``/``sin(t)``.
+
+    This is the restricted input path (see docs/reference/input-conventions.md):
+    rate rules and assignment rules only. Use Conventions B or C for reactions,
+    events, function definitions and the other SBML constructs.
     """
     src = inspect.getsource(func)
     src = textwrap.dedent(src)
@@ -99,13 +106,23 @@ def from_function(
     visitor = _ODEFunctionVisitor()
     visitor.visit(func_def)
 
-    # Map y[i] → state_vars[i],  p[i] → param_names[i]
+    # Map y[i] → state_vars[i],  p[i] → param_names[i]; the first argument is time
+    t_arg = func_def.args.args[0].arg
     y_arg = func_def.args.args[1].arg  # second arg is state vector
     p_arg = func_def.args.args[2].arg if len(func_def.args.args) > 2 else None
+    if t_arg in state_vars or t_arg in param_names:
+        raise ValueError(
+            f"from_function: the time argument '{t_arg}' is also a state or parameter name"
+        )
+    time_symbols = ["t", "time"]
+    if t_arg not in time_symbols:
+        time_symbols.insert(0, t_arg)
 
     # Substitute y[i] and p[i] references using exact-token regex to avoid
     # substring collisions (e.g. y[1] being matched inside y[10]).
     def _sub(expr: str) -> str:
+        # numpy/math/sympy calls are plain function names in the formula syntax
+        expr = _MODULE_PREFIX_RE.sub("", expr)
         for i, sv in enumerate(state_vars):
             expr = re.sub(rf"\b{re.escape(y_arg)}\[{i}\]", sv, expr)
         if p_arg:
@@ -182,7 +199,11 @@ def from_function(
         rate_rules=rate_rules,
         assignment_rules=assignment_rules,
         notes=notes,
+        time_symbols=time_symbols,
     )
+
+
+_MODULE_PREFIX_RE = re.compile(r"\b(?:np|numpy|math|sp|sympy)\.(?=[A-Za-z_]\w*\s*\()")
 
 
 # ---------------------------------------------------------------------------
@@ -275,7 +296,7 @@ def _build_model(spec: dict[str, Any], defaults: dict[str, Any]) -> ODEModel:
             item["units"] = punits.get(item["id"], "dimensionless")
         params.append(item)
 
-    rate = _keyed({**odes, **(spec.get("rate_rules") or {})}, "variable", "formula")
+    rate = _keyed(odes, "variable", "formula") + _keyed(spec.get("rate_rules"), "variable", "formula")
     model: dict[str, Any] = {
         "compartments": comps,
         "species": species,
@@ -427,10 +448,10 @@ def from_sympy(
             str(sym): {"value": float(val), "units": parameter_units.get(str(sym), "dimensionless")}
             for sym, val in params.items()
         },
-        "rate_rules": {**{str(k): v for k, v in odes.items()},
-                       **{str(k): v for k, v in (rate_rules or {}).items()}},
-        "assignment_rules": {str(k): v for k, v in (assignment_rules or {}).items()},
-        "initial_assignments": {str(k): v for k, v in (initial_assignments or {}).items()},
+        "rate_rules": [{"variable": str(k), "formula": v} for k, v in odes.items()]
+        + _keyed(_str_keys(rate_rules), "variable", "formula"),
+        "assignment_rules": _str_keys(assignment_rules),
+        "initial_assignments": _str_keys(initial_assignments),
         "algebraic_rules": list(algebraic_rules or []),
         "function_definitions": function_definitions,
         "unit_definitions": unit_definitions,
@@ -442,6 +463,8 @@ def from_sympy(
         if k not in ODEModel.model_fields:
             raise TypeError(f"from_sympy() got an unexpected keyword argument '{k}'")
         spec[k] = v
+    # Convert SymPy here, where every id of the model is known (DEC-011).
+    spec = _sympy_to_text(spec, _ids_in_spec(spec))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)  # keys are produced here, not by the user
         return _build_model(
@@ -454,6 +477,50 @@ def from_sympy(
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
+
+def _str_keys(v: Any) -> Any:
+    """SymPy-symbol keys → names; lists pass through (Convention C accepts both)."""
+    if isinstance(v, dict):
+        return {str(k): x for k, x in v.items()}
+    return list(v or [])
+
+
+def _ids_in_spec(spec: Any) -> set[str]:
+    """Every id a Convention B/C spec declares or mentions (component keys, ``id`` /
+    ``variable`` / ``symbol`` values, function arguments, SymPy symbol names)."""
+    ids: set[str] = set()
+
+    def walk(v: Any, parent: str | None = None) -> None:
+        if isinstance(v, sp.Basic):
+            ids.update(s.name for s in v.free_symbols if isinstance(s, sp.Symbol))
+            return
+        if isinstance(v, BaseModel):
+            walk(v.model_dump())
+            return
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if parent in _COMPONENT_KEYS and not isinstance(k, sp.Basic):
+                    ids.add(str(k))
+                elif isinstance(k, sp.Symbol):
+                    ids.add(k.name)
+                if k in ("id", "variable", "symbol") and isinstance(x, str):
+                    ids.add(x)
+                if k == "arguments" and isinstance(x, list):
+                    ids.update(map(str, x))
+                walk(x, k if isinstance(k, str) else None)
+        elif isinstance(v, (list, tuple)):
+            for x in v:
+                walk(x, parent)
+
+    walk(spec)
+    return ids
+
+
+_COMPONENT_KEYS = frozenset(
+    {"species", "compartments", "parameters", "function_definitions", "unit_definitions",
+     "reactions", "local_parameters"}
+)
 
 
 def _simplify_formula(

@@ -131,3 +131,31 @@ class TestValidateCommand:
     def test_validate_file_with_warnings(self, runner, valid_sbml_file):
         result = runner.invoke(cli, ["validate", valid_sbml_file])
         _assert_cli_success(result)
+
+
+class TestConvertNewInputs:
+    def test_reactions_only_dict_is_detected(self, runner, tmp_path):
+        src = tmp_path / "rxn.py"
+        src.write_text(
+            "model = {\n"
+            "    'species': {'A': 1.0, 'B': 0.0},\n"
+            "    'parameters': {'k': 0.2},\n"
+            "    'reactions': {'r': {'reactants': {'A': 1}, 'products': {'B': 1}, 'kinetic_law': 'k*A*cell'}},\n"
+            "}\n"
+        )
+        out = tmp_path / "rxn.xml"
+        result = runner.invoke(cli, ["convert", str(src), "-o", str(out)])
+        _assert_cli_success(result)
+        assert "<reaction" in out.read_text()
+
+    def test_to_python_output_converts(self, runner, tmp_path):
+        import ode2sbml
+
+        ir = ode2sbml.from_dict({"species": {"x": 1.0}, "parameters": {"a": 2.0}, "odes": {"x": "-a*x"}})
+        for conv in ("B", "C"):
+            src = tmp_path / f"gen_{conv}.py"
+            src.write_text(ode2sbml.to_python(ir, convention=conv))
+            out = tmp_path / f"gen_{conv}.xml"
+            result = runner.invoke(cli, ["convert", str(src), "-o", str(out)])
+            _assert_cli_success(result)
+            assert 'id="x"' in out.read_text()

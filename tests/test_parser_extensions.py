@@ -160,3 +160,44 @@ def test_convention_c_legacy_call_unchanged():
         ir = from_sympy({x: -a * x}, {a: 1.0}, {x: 2.0})
     assert ir.species[0].initial_amount == 2.0
     assert ir.parameters[0].units == "dimensionless"
+
+
+def _rhs_tau(tau, y, p):
+    x = y[0]
+    k = p[0]
+    dx = -k * x + tau
+    return [dx]
+
+
+def _rhs_np(t, y, p):
+    import math
+
+    import numpy as np
+
+    x = y[0]
+    k = p[0]
+    dx = -k * np.exp(x) + math.sin(t)
+    return [dx]
+
+
+def test_convention_a_first_argument_is_time():
+    """The ODE function's first argument maps to the time csymbol, whatever its name."""
+    ir = ode2sbml.from_function(_rhs_tau, ["x"], ["k"], {"x": 1.0}, {"k": 0.1})
+    m = _doc(ir).getModel()
+    math = m.getRateRuleByVariable("x").getMath()
+    kinds = []
+
+    def walk(n):
+        kinds.append(n.getType())
+        for i in range(n.getNumChildren()):
+            walk(n.getChild(i))
+
+    walk(math)
+    assert libsbml.AST_NAME_TIME in kinds
+    assert sbml_errors(_doc(ir)) == []
+
+
+def test_convention_a_numpy_and_math_prefixes_are_accepted():
+    ir = ode2sbml.from_function(_rhs_np, ["x"], ["k"], {"x": 1.0}, {"k": 0.1})
+    assert ir.rate_rules[0].formula.replace(" ", "") == "-k*exp(x)+sin(t)"
+    assert sbml_errors(_doc(ir)) == []

@@ -106,8 +106,12 @@ class CVTerm(BaseModel):
         return v
 
 
-def _sympy_to_text(v: Any) -> Any:
-    """SymPy objects (also as dict keys) → IR formula strings; recurse into containers."""
+def _sympy_to_text(v: Any, reserved: Iterable[str] = ()) -> Any:
+    """SymPy objects (also as dict keys) → IR formula strings; recurse into containers.
+
+    *reserved* are ids in scope: constants are never printed with a spelling one of
+    them shadows (DEC-011). ``from_sympy`` passes every id of the model it builds.
+    """
     import sympy as sp
 
     if isinstance(v, sp.Basic):
@@ -115,11 +119,11 @@ def _sympy_to_text(v: Any) -> Any:
 
         if isinstance(v, sp.Symbol) and not getattr(v, "definition_url", None):
             return v.name
-        return sympy_to_formula(v, time_name="t")
+        return sympy_to_formula(v, time_name="t", reserved=reserved)
     if isinstance(v, dict):
-        return {_sympy_to_text(k): _sympy_to_text(x) for k, x in v.items()}
+        return {_sympy_to_text(k, reserved): _sympy_to_text(x, reserved) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
-        return type(v)(_sympy_to_text(x) for x in v)
+        return type(v)(_sympy_to_text(x, reserved) for x in v)
     return v
 
 

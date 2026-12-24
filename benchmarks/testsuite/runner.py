@@ -223,6 +223,8 @@ class Row:
     sbml_errors: list[str] = field(default_factory=list)
     original_errors: list[str] = field(default_factory=list)
     roundtrip_a: str = "not run"
+    roundtrip_b: str = "not run"  # IR -> Convention B source -> from_dict -> SBML
+    roundtrip_c: str = "not run"  # IR -> Convention C source -> from_sympy -> SBML
     max_abs_err: float | None = None
     max_rel_err: float | None = None
     passed: bool = False
@@ -289,12 +291,38 @@ def run_case(case_dir: Path) -> Row:
         row.roundtrip_a = "pass" if ok else f"fail: {why}"
     except Exception as exc:
         row.roundtrip_a = f"fail: {type(exc).__name__}: {str(exc).splitlines()[0][:200]}"
+    for conv in ("B", "C"):
+        setattr(row, f"roundtrip_{conv.lower()}", _round_trip_python(ir, conv, xml, st, columns, expected))
     row.stage = "done"
     row.passed = row.roundtrip_a == "pass" and not new
     if not row.passed and not row.reason:
         row.reason = row.roundtrip_a
     row.seconds = time.time() - t0
     return row
+
+
+def _round_trip_python(ir, conv, xml_a, st, columns, expected) -> str:
+    """SBML -> IR -> Python (Convention B/C) -> parser -> IR -> SBML -> simulate."""
+    from ode2sbml import to_python
+    from ode2sbml.converters.sbml_writer import model_to_sbml_string
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ns: dict = {}
+            exec(compile(to_python(ir, convention=conv), f"<{conv}>", "exec"), ns)  # noqa: S102
+            xml = model_to_sbml_string(ns["model"])
+    except Exception as exc:
+        return f"fail: {type(exc).__name__}: {str(exc).splitlines()[0][:200]}"
+    if xml == xml_a:
+        return "pass (identical SBML)"
+    if set(_errors(xml)) - set(_errors(xml_a)):
+        return "fail: new libsbml errors"
+    try:
+        ok, *_r, why = compare(simulate(xml, st, columns), expected, st)
+    except Exception as exc:
+        return f"fail: {type(exc).__name__}: {str(exc).splitlines()[0][:200]}"
+    return "pass" if ok else f"fail: {why}"
 
 
 def _worker(case_dir: str, q) -> None:
@@ -396,7 +424,8 @@ def main(argv: list[str] | None = None) -> int:
     payload = {"versions": versions(), "integrator": INTEGRATOR, "seconds": time.time() - t0, "cases": rows}
     (out / "results.json").write_text(json.dumps(payload, indent=1))
     with open(out / "results.csv", "w") as f:
-        cols = ["id", "in_scope", "exclusion", "stage", "reference", "roundtrip_a", "passed",
+        cols = ["id", "in_scope", "exclusion", "stage", "reference", "roundtrip_a", "roundtrip_b",
+                "roundtrip_c", "passed",
                 "max_abs_err", "max_rel_err", "reason"]
         f.write(",".join(cols) + "\n")
         for r in rows:
@@ -406,6 +435,8 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"\ncases={len(rows)} in_scope={len(ins)} reference_pass={len(ref)} "
         f"roundtrip_A_pass={sum(r['passed'] for r in ref)} "
+        f"B_pass={sum(r['roundtrip_b'].startswith('pass') for r in ref)} "
+        f"C_pass={sum(r['roundtrip_c'].startswith('pass') for r in ref)} "
         f"zero_new_errors={sum(not r['reason'].startswith('new libsbml') for r in ins)} "
         f"({time.time() - t0:.0f} s)"
     )

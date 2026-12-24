@@ -244,7 +244,7 @@ def test_sbase_content_round_trips():
     assert model_to_sbml_string(back) == model_to_sbml_string(ir)
 
 
-SPEC_NESTED_RDF = (  # spec §6.3 example, p. 111
+SPEC_NESTED_RDF = (  # spec §6.7 example, p. 110 (syntax: §6.3, p. 101)
     '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
     'xmlns:bqbiol="http://biomodels.net/biology-qualifiers/" '
     'xmlns:bqmodel="http://biomodels.net/model-qualifiers/">'
@@ -259,7 +259,7 @@ SPEC_NESTED_RDF = (  # spec §6.3 example, p. 111
 
 
 def test_nested_rdf_is_kept_verbatim():
-    """DEC-005: nested CVTerms (§6.3) are not modelled; the RDF survives as annotation XML."""
+    """DEC-005: nested CVTerms (§6.3, p. 101) are not modelled; the RDF survives as annotation XML."""
     xml = _doc(
         '<listOfCompartments><compartment id="lysosome" constant="true"/></listOfCompartments>'
         '<listOfSpecies><species id="S1" metaid="_000004" compartment="lysosome" '

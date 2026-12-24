@@ -17,6 +17,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _version
 
 from .converters.petab_writer import write_petab
+from .converters.python_emitter import to_python
 from .converters.sbml_reader import SBMLReadError, from_sbml
 from .converters.sbml_writer import model_to_sbml_string, write_sbml
 from .model import (
@@ -129,8 +130,9 @@ __all__ = [
     "from_function",
     "from_dict",
     "from_sympy",
-    # Reader
+    # Reader / emitter
     "from_sbml",
+    "to_python",
     "SBMLReadError",
     # Exporters
     "to_sbml",
