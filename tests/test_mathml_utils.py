@@ -85,3 +85,28 @@ class TestInvalidSymbols:
 
     def test_clean_formula_passes(self):
         _check_for_invalid_symbols("k * x - gamma * x * y")
+
+
+def test_sympy_real_part_artifacts_are_dropped():
+    """SymPy turns Abs(exp(x)) into exp(re(x)); SBML values are real, so re(x) = x."""
+    import libsbml
+    import sympy as sp
+
+    from ode2sbml.converters.mathml_utils import sympy_to_astnode, sympy_to_formula
+
+    x = sp.Symbol("x")
+    expr = sp.Abs(sp.exp(x))
+    assert expr.has(sp.re)
+    node = sympy_to_astnode(expr)
+    assert libsbml.formulaToL3String(node) == "exp(x)"
+    assert sympy_to_formula(sp.im(x) + sp.re(x)) == "x"
+
+
+def test_complex_constants_are_reported_clearly():
+    import pytest
+    import sympy as sp
+
+    from ode2sbml.converters.mathml_utils import sympy_to_astnode
+
+    with pytest.raises(ValueError, match="complex number"):
+        sympy_to_astnode(sp.asin(sp.Float(2.0)))

@@ -145,3 +145,38 @@ def test_full_model_round_trip_is_stable():
     xml1 = model_to_sbml_string(ir)
     xml2 = model_to_sbml_string(from_sbml(xml1))
     assert xml1 == xml2
+
+
+@pytest.mark.parametrize(
+    ("ids", "mathml", "value_check"),
+    [
+        (["nan", "NaN", "NAN"], "<notanumber/>", lambda v: v != v),
+        (["pi"], "<pi/>", lambda v: abs(v - 3.141592653589793) < 1e-15),
+        (["exponentiale"], "<exponentiale/>", lambda v: abs(v - 2.718281828459045) < 1e-15),
+        (["oo", "inf", "infinity", "INF"], "<infinity/>", lambda v: v == float("inf")),
+    ],
+)
+def test_constants_are_not_captured_by_same_named_ids(ids, mathml, value_check):
+    """§3.4.3: <pi/> etc. are constants even when a component has the id `pi`."""
+    params = "".join(f'<parameter id="{i}" value="7" constant="true"/>' for i in ids)
+    xml = _doc(
+        f'<listOfParameters>{params}<parameter id="out" constant="true"/></listOfParameters>'
+        f'<listOfInitialAssignments><initialAssignment symbol="out"><math {MATH}>{mathml}</math>'
+        "</initialAssignment></listOfInitialAssignments>"
+    )
+    ir = from_sbml(xml)
+    formula = ir.initial_assignments[-1].formula
+    assert formula not in ids
+    out = libsbml.readSBMLFromString(model_to_sbml_string(ir))
+    node = out.getModel().getInitialAssignment(0).getMath()
+    assert node.getType() != libsbml.AST_NAME, libsbml.formulaToL3String(node)
+    assert value_check(node.getValue() if node.isNumber() else _const_value(node))
+
+
+def _const_value(node):
+    import math as _m
+
+    return {
+        libsbml.AST_CONSTANT_PI: _m.pi,
+        libsbml.AST_CONSTANT_E: _m.e,
+    }.get(node.getType(), float("nan"))

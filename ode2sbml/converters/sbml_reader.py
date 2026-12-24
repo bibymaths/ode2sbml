@@ -189,16 +189,20 @@ def _sbase(sobj: libsbml.SBase) -> dict[str, Any]:
 
 
 class _Math:
-    def __init__(self, time_name: str, avogadro_name: str) -> None:
+    def __init__(self, time_name: str, avogadro_name: str, ids: set[str]) -> None:
         self.time_name = time_name
         self.avogadro_name = avogadro_name
+        self.ids = ids
 
     def __call__(self, sobj, what: str) -> str | None:
         if not sobj.isSetMath():
             return None
         try:
             return astnode_to_formula(
-                sobj.getMath(), time_name=self.time_name, avogadro_name=self.avogadro_name
+                sobj.getMath(),
+                time_name=self.time_name,
+                avogadro_name=self.avogadro_name,
+                reserved=self.ids,
             )
         except Exception as exc:
             raise SBMLReadError(f"Cannot convert the math of {what}: {exc}") from exc
@@ -280,7 +284,7 @@ def from_sbml(
     used_time, used_avogadro = _csymbol_names(model)
     time_name = _pick_name([*used_time, "time", "t"], ids)
     avogadro_name = _pick_name([*used_avogadro, "avogadro"], ids)
-    math = _Math(time_name, avogadro_name)
+    math = _Math(time_name, avogadro_name, ids)
 
     fdefs = []
     for i in range(model.getNumFunctionDefinitions()):
@@ -288,7 +292,12 @@ def from_sbml(
         args = [fd.getArgument(j).getName() for j in range(fd.getNumArguments())]
         body = None
         if fd.isSetMath() and fd.getBody() is not None:
-            body = astnode_to_formula(fd.getBody(), time_name=time_name, avogadro_name=avogadro_name)
+            body = astnode_to_formula(
+                fd.getBody(),
+                time_name=time_name,
+                avogadro_name=avogadro_name,
+                reserved=ids | set(args),
+            )
         fdefs.append(FunctionDefinition(id=fd.getId(), arguments=args, formula=body, **_sbase(fd)))
 
     udefs = []

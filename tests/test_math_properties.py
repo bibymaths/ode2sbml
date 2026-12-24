@@ -1,0 +1,188 @@
+"""
+Property tests for the math layer (Phase 2b): random expression trees go
+SymPy → MathML → libsbml ASTNode → SymPy (and → formula string → SymPy) and must
+stay equal, symbolically where SymPy can decide it, otherwise numerically at
+random points.
+"""
+
+from __future__ import annotations
+
+import math
+
+import libsbml
+import numpy as np
+import pytest
+import sympy as sp
+
+hypothesis = pytest.importorskip("hypothesis")
+from hypothesis import HealthCheck, assume, given, settings  # noqa: E402
+from hypothesis import strategies as st  # noqa: E402
+
+from ode2sbml.converters.mathml_utils import (  # noqa: E402
+    astnode_to_formula,
+    astnode_to_sympy,
+    parse_formula,
+    quotient,
+    rem,
+    sympy_to_astnode,
+)
+
+X, Y, Z = sp.symbols("x y z")
+SYMS = (X, Y, Z)
+
+leaf = st.one_of(
+    st.sampled_from(SYMS),
+    st.integers(min_value=-5, max_value=9).map(sp.Integer),
+    st.floats(min_value=-50, max_value=50, allow_nan=False, allow_infinity=False)
+    .filter(lambda v: v != 0)
+    .map(lambda v: sp.Float(repr(v), 17)),
+    st.just(sp.pi),
+    st.just(sp.E),
+)
+
+UNARY = [sp.exp, sp.sin, sp.cos, sp.tan, sp.Abs, sp.floor, sp.ceiling, sp.sqrt, sp.log, sp.tanh, sp.asin]
+BINARY = [
+    lambda a, b: a + b,
+    lambda a, b: a - b,
+    lambda a, b: a * b,
+    lambda a, b: a / b,
+    lambda a, b: a**b,
+    lambda a, b: sp.Max(a, b),
+    lambda a, b: sp.Min(a, b),
+    lambda a, b: rem(a, b),
+    lambda a, b: quotient(a, b),
+    lambda a, b: sp.Mod(a, b),
+]
+RELATIONS = [sp.Lt, sp.Le, sp.Gt, sp.Ge, sp.Eq, sp.Ne]
+
+
+def _safe(build):
+    """SymPy evaluates while building; drop trees SBML cannot express (complex, zoo)."""
+
+    def f(t):
+        try:
+            e = build(t)
+        except (ValueError, TypeError, ZeroDivisionError):
+            return None
+        if e.has(sp.I, sp.zoo) or isinstance(e, sp.logic.boolalg.Boolean):
+            return None
+        # SymPy folds constant subtrees exactly; floor(50.0**(50.0**50.0)) would be
+        # an integer with ~1e85 digits. Keep literals in float range.
+        if any(abs(n) > 1e30 for n in e.atoms(sp.Number) if n.is_finite and n.is_real):
+            return None
+        return e
+
+    return f
+
+
+def _extend(children):
+    unary = st.tuples(st.sampled_from(UNARY), children).map(_safe(lambda t: t[0](t[1])))
+    binary = st.tuples(st.sampled_from(BINARY), children, children).map(
+        _safe(lambda t: t[0](t[1], t[2]))
+    )
+    piecewise = st.tuples(children, children, st.sampled_from(RELATIONS), children, children).map(
+        _safe(lambda t: sp.Piecewise((t[0], t[2](t[3], t[4])), (t[1], True)))
+    )
+    return st.one_of(unary, binary, piecewise).filter(lambda e: e is not None)
+
+
+exprs = st.recursive(leaf, _extend, max_leaves=6)
+small_exprs = st.recursive(leaf, _extend, max_leaves=3)  # four of these per boolean case
+points = st.tuples(*[st.floats(min_value=0.1, max_value=4.0) for _ in SYMS])
+
+
+_MODULES = [
+    {
+        "rem": lambda a, b: np.fmod(a, b),
+        "quotient": lambda a, b: np.trunc(a / b),
+        "Mod": lambda a, b: a - b * np.floor(a / b),
+    },
+    "numpy",
+]
+
+
+def _num(expr, pt):
+    """IEEE evaluation with NumPy: domain errors give NaN, as in SBML simulators.
+
+    NumPy evaluates every branch, so equivalent forms (ITE vs And/Or) agree even
+    where one branch is undefined.
+    """
+    # NumPy's mod differs from a - b*floor(a/b) at discontinuities (np.mod(1, 0.1) is
+    # 0.0999...); SBML writes Mod in the expanded form, so evaluate both sides that way.
+    expr = expr.replace(sp.Mod, lambda a, b: a - b * sp.floor(a / b))
+    try:
+        f = sp.lambdify(SYMS, expr, modules=_MODULES)
+        with np.errstate(all="ignore"):
+            v = complex(np.asarray(f(*pt), dtype=float))
+    except (ZeroDivisionError, OverflowError, TypeError, ValueError, RecursionError, NameError):
+        return None
+    return v
+
+
+def _close(a, b):
+    if a is None or b is None:
+        return a is None and b is None
+    if math.isnan(a.real) or math.isnan(b.real):
+        return math.isnan(a.real) and math.isnan(b.real)
+    if any(not math.isfinite(c) for c in (a.real, a.imag, b.real, b.imag)):
+        return (not all(math.isfinite(c) for c in (a.real, a.imag))) and (
+            not all(math.isfinite(c) for c in (b.real, b.imag))
+        )
+    return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
+
+
+def _equal(a, b, pts) -> bool:
+    # Structural equality first (cheap); otherwise compare at random points.
+    # sp.simplify is not used: on nested piecewise trees it can take minutes.
+    if a == b:
+        return True
+    return all(_close(_num(a, p), _num(b, p)) for p in pts)
+
+
+SETTINGS = settings(
+    max_examples=60,
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much],
+)
+
+
+@SETTINGS
+@given(expr=exprs, pts=st.lists(points, min_size=3, max_size=3))
+def test_sympy_mathml_libsbml_round_trip(expr, pts):
+    node = sympy_to_astnode(expr)
+    assert node is not None, "libsbml rejected the generated MathML"
+    assert libsbml.writeMathMLToString(node)
+    back = astnode_to_sympy(node)
+    assert _equal(expr, back, pts), f"{expr}  →  {back}"
+
+
+@SETTINGS
+@given(expr=exprs, pts=st.lists(points, min_size=3, max_size=3))
+def test_formula_string_round_trip(expr, pts):
+    """The formula text written by the reader parses back to the same expression."""
+    text = astnode_to_formula(sympy_to_astnode(expr))
+    back = parse_formula(text, component_ids={"x", "y", "z"})
+    assert _equal(expr, back, pts), f"{expr}  →  {text!r}  →  {back}"
+
+
+@SETTINGS
+@given(
+    a=small_exprs,
+    b=small_exprs,
+    rel=st.sampled_from(RELATIONS),
+    op=st.sampled_from([sp.And, sp.Or, sp.Xor]),
+    c=small_exprs,
+    d=small_exprs,
+    rel2=st.sampled_from(RELATIONS),
+    pts=st.lists(points, min_size=3, max_size=3),
+)
+def test_boolean_round_trip(a, b, rel, op, c, d, rel2, pts):
+    try:
+        cond = op(rel(a, b), rel2(c, d))
+        assume(cond not in (sp.true, sp.false))
+        expr = sp.Piecewise((X, cond), (Y, True))
+    except TypeError:  # comparing a non-real constant: not expressible in SBML
+        assume(False)
+    assume(not expr.has(sp.I, sp.zoo))
+    back = astnode_to_sympy(sympy_to_astnode(expr))
+    assert _equal(expr, back, pts), f"{expr}  →  {back}"

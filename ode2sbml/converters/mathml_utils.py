@@ -50,6 +50,7 @@ from sbmlmath import delay as _DELAY
 from sbmlmath import rate_of as _RATE_OF
 from sbmlmath.cfunction import CFunction
 from sbmlmath.csymbol import CSymbol
+from sympy.core.logic import fuzzy_and
 from sympy.printing.str import StrPrinter
 
 # Symbols that are not valid in SBML math
@@ -69,16 +70,40 @@ URL_RATE_OF = "http://www.sbml.org/sbml/symbols/rateOf"
 # ---------------------------------------------------------------------------
 
 
+def _trunc_div_args(fn, prec):
+    a, b = (x.evalf(prec) for x in fn.args)
+    if not (a.is_Number and b.is_Number) or b == 0 or not (a.is_finite and b.is_finite):
+        return None
+    return a, b, sp.Integer(int(a / b))  # int() truncates toward zero
+
+
 class rem(sp.Function):  # noqa: N801 - SBML name
-    """SBML ``<rem/>``: remainder of truncated division (sign of the dividend)."""
+    """SBML ``<rem/>``: remainder of truncated division (sign of the dividend).
+
+    Kept unevaluated (so it writes back as ``<rem/>``); evaluates numerically.
+    """
 
     nargs = 2
+
+    def _eval_evalf(self, prec):
+        r = _trunc_div_args(self, prec)
+        return None if r is None else (r[0] - r[1] * r[2]).evalf(prec)
+
+    def _eval_is_real(self):
+        return fuzzy_and(a.is_real for a in self.args)
 
 
 class quotient(sp.Function):  # noqa: N801 - SBML name
     """SBML ``<quotient/>``: integer part of ``a/b``, truncated toward zero."""
 
     nargs = 2
+
+    def _eval_evalf(self, prec):
+        r = _trunc_div_args(self, prec)
+        return None if r is None else sp.Float(r[2], prec)
+
+    def _eval_is_real(self):
+        return fuzzy_and(a.is_real for a in self.args)
 
 
 class units(sp.Function):  # noqa: N801 - formula syntax
@@ -123,6 +148,19 @@ _CONSTANTS: dict[str, object] = {
     "False": sp.false,
 }
 
+
+#: Spellings the formula printer may use for each constant, in order of preference.
+#: It takes the first one that no component id shadows (component ids always win
+#: in :func:`parse_formula`), and falls back to the ``constant(name)`` form.
+_CONST_SPELLINGS: dict[object, tuple[str, ...]] = {
+    sp.nan: ("nan", "NaN", "notanumber"),
+    sp.oo: ("oo", "inf", "infinity", "INF"),
+    sp.pi: ("pi",),
+    sp.E: ("exponentiale",),
+    sp.true: ("true", "True"),
+    sp.false: ("false", "False"),
+}
+_CONSTANT_CALL_RE = re.compile(r"\bconstant\(\s*([A-Za-z_]\w*)\s*\)")
 
 _PY_CONSTANTS = frozenset({"True", "False", "None"})
 _PY_KEYWORDS = frozenset(keyword.kwlist) - _PY_CONSTANTS
@@ -172,10 +210,21 @@ def parse_formula(
     component_ids = set(component_ids)
     function_ids = set(function_ids)
 
-    identifiers = set(_IDENT_RE.findall(formula))
-    calls = set(_CALL_RE.findall(formula))
-
     local: dict[str, object] = {}
+    if "constant" not in function_ids:
+
+        def _const(m: re.Match) -> str:
+            name = m.group(1)
+            if name not in _CONSTANTS:
+                raise ValueError(f"constant({name}): unknown constant in '{formula}'")
+            placeholder = f"__const_{name}__"
+            local[placeholder] = _CONSTANTS[name]
+            return placeholder
+
+        formula = _CONSTANT_CALL_RE.sub(_const, formula)
+
+    identifiers = set(_IDENT_RE.findall(formula)) - set(local)
+    calls = set(_CALL_RE.findall(formula))
     # SBML ids may be Python keywords (e.g. ``lambda``, ``in``); rename them for
     # sympify and map the placeholder back to a Symbol with the original name.
     reserved = (identifiers & _PY_KEYWORDS) | (identifiers & component_ids & _PY_CONSTANTS)
@@ -365,11 +414,28 @@ def _preprocess_sympy(expr: sp.Basic) -> sp.Basic:
         expr = expr.replace(
             sp.sign, lambda x: sp.Piecewise((-1, x < 0), (0, sp.Eq(x, 0)), (1, True))
         )
+    return _drop_re_im(expr)
+
+
+def _drop_re_im(expr: sp.Basic) -> sp.Basic:
+    """Every SBML quantity is real, so ``re(a) = a`` and ``im(a) = 0``.
+
+    SymPy introduces them for symbols without a ``real`` assumption, e.g.
+    ``Abs(exp(x))`` → ``exp(re(x))``.
+    """
+    if isinstance(expr, sp.Basic) and expr.has(sp.re, sp.im):
+        expr = expr.replace(sp.re, lambda a: a).replace(sp.im, lambda a: sp.Integer(0))
     return expr
 
 
 def sympy_to_mathml(expr: sp.Basic) -> str:
     """SBML MathML string for a SymPy expression (no literal units added)."""
+    if isinstance(expr, sp.Basic) and expr.has(sp.I):
+        raise ValueError(
+            f"'{expr}' contains a complex number, which SBML cannot express. SymPy "
+            "evaluates constant sub-expressions such as asin(2.0) or sqrt(-1) to complex "
+            "values; rewrite the formula so it stays real."
+        )
     return _Printer().doprint(_preprocess_sympy(sp.sympify(expr)))
 
 
@@ -594,19 +660,27 @@ def _restore_calls(expr: sp.Basic) -> sp.Basic:
 class _FormulaPrinter(StrPrinter):
     """Prints SymPy expressions as IR formula strings that :func:`parse_formula` reads."""
 
-    def __init__(self, time_name: str, avogadro_name: str) -> None:
+    def __init__(self, time_name: str, avogadro_name: str, reserved: Iterable[str] = ()) -> None:
         super().__init__({"full_prec": True})
         self.time_name = time_name
         self.avogadro_name = avogadro_name
+        self.reserved = set(reserved) | {time_name, avogadro_name}
+
+    def _constant(self, value) -> str:
+        spellings = _CONST_SPELLINGS[value]
+        for name in spellings:
+            if name not in self.reserved:
+                return name
+        return f"constant({spellings[0]})"
 
     def _print_Float(self, e):
         f = float(e)
         if f == float("inf"):
-            return "oo"
+            return self._constant(sp.oo)
         if f == float("-inf"):
-            return "-oo"
+            return "-" + self._constant(sp.oo)
         if f != f:
-            return "nan"
+            return self._constant(sp.nan)
         return repr(f)
 
     def _print_Dummy(self, e):
@@ -635,29 +709,41 @@ class _FormulaPrinter(StrPrinter):
         return "Xor(" + ", ".join(self._print(a) for a in e.args) + ")"
 
     def _print_BooleanTrue(self, e):
-        return "true"
+        return self._constant(sp.true)
 
     def _print_BooleanFalse(self, e):
-        return "false"
+        return self._constant(sp.false)
 
     def _print_Exp1(self, e):
-        return "exponentiale"
+        return self._constant(sp.E)
+
+    def _print_Pi(self, e):
+        return self._constant(sp.pi)
 
     def _print_NaN(self, e):
-        return "nan"
+        return self._constant(sp.nan)
 
     def _print_Infinity(self, e):
-        return "oo"
+        return self._constant(sp.oo)
 
     def _print_NegativeInfinity(self, e):
-        return "-oo"
+        return "-" + self._constant(sp.oo)
 
 
 def sympy_to_formula(
-    expr: sp.Basic, *, time_name: str = "time", avogadro_name: str = DEFAULT_AVOGADRO_SYMBOL
+    expr: sp.Basic,
+    *,
+    time_name: str = "time",
+    avogadro_name: str = DEFAULT_AVOGADRO_SYMBOL,
+    reserved: Iterable[str] = (),
 ) -> str:
-    """Print a SymPy expression as an IR formula string."""
-    return _FormulaPrinter(time_name, avogadro_name).doprint(expr)
+    """
+    Print a SymPy expression as an IR formula string.
+
+    *reserved* are the ids in scope (components, functions, bound variables): a
+    constant is never printed with a spelling that one of them shadows.
+    """
+    return _FormulaPrinter(time_name, avogadro_name, reserved).doprint(_drop_re_im(expr))
 
 
 def astnode_to_formula(
@@ -665,8 +751,12 @@ def astnode_to_formula(
     *,
     time_name: str = "time",
     avogadro_name: str = DEFAULT_AVOGADRO_SYMBOL,
+    reserved: Iterable[str] = (),
 ) -> str:
-    """libsbml ASTNode → IR formula string."""
+    """libsbml ASTNode → IR formula string (see :func:`sympy_to_formula`)."""
     return sympy_to_formula(
-        astnode_to_sympy(node), time_name=time_name, avogadro_name=avogadro_name
+        astnode_to_sympy(node),
+        time_name=time_name,
+        avogadro_name=avogadro_name,
+        reserved=reserved,
     )
