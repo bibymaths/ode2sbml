@@ -10,9 +10,11 @@ from __future__ import annotations
 import math
 
 import libsbml
+import mpmath
 import numpy as np
 import pytest
 import sympy as sp
+from sympy.functions.elementary.piecewise import ExprCondPair
 
 hypothesis = pytest.importorskip("hypothesis")
 from hypothesis import HealthCheck, assume, given, settings  # noqa: E402
@@ -68,10 +70,10 @@ def _safe(build):
             return None
         if e.has(sp.I, sp.zoo) or isinstance(e, sp.logic.boolalg.Boolean):
             return None
-        # Constants SymPy knows to be non-real (asin(2), (-pi/5)**log(4)) are NaN in SBML,
-        # but SymPy folds them as complex numbers, differently in equivalent forms, and
-        # Piecewise can recurse without end on them (DEC-018).
-        if any(not t.free_symbols and t.is_extended_real is False for t in sp.preorder_traversal(e)):
+        # Non-real constants (asin(2), (-pi/5)**log(4)) are NaN in SBML, but SymPy folds them
+        # as complex numbers, differently in equivalent forms, and Piecewise can recurse
+        # without end on them (DEC-018).
+        if _has_nonreal_constant(e):
             return None
         # SymPy folds constant subtrees exactly; floor(50.0**(50.0**50.0)) would be
         # an integer with ~1e85 digits. Keep literals in float range.
@@ -97,6 +99,44 @@ def _clear_of_literals(expr, pts) -> bool:
     """
     lits = [abs(float(n)) for n in expr.atoms(sp.Float) if n.is_finite]
     return not any(abs(abs(v) - c) <= 1e-12 * max(c, 1.0) for p in pts for v in p for c in lits)
+
+
+def _as_written(expr):
+    """*expr* with every float at the 15 significant digits libsbml writes (DEC-017).
+
+    What a MathML round trip through libsbml promises: near a discontinuity
+    (``rem(10.999999999999993, y)`` is written ``rem(11, y)``) the 16th digit matters.
+    """
+    with sp.evaluate(False):
+        return expr.xreplace({f: sp.Float(f"{float(f):.15g}", 17) for f in expr.atoms(sp.Float) if f.is_finite})
+
+
+_MPMATH = [
+    {
+        "rem": lambda a, b: mpmath.sign(a / b) * mpmath.floor(abs(a / b)) * -b + a,
+        "quotient": lambda a, b: mpmath.sign(a / b) * mpmath.floor(abs(a / b)),
+    },
+    "mpmath",
+]
+
+
+def _has_nonreal_constant(e) -> bool:
+    """True if a constant subtree of *e* evaluates to a non-real number.
+
+    Evaluated with mpmath, not with SymPy's assumptions: those are cached globally, so
+    the answer (or an evalf PrecisionExhausted) could differ between hypothesis runs.
+    """
+    for t in sp.preorder_traversal(e):
+        if t.free_symbols or t.is_Atom or isinstance(t, (sp.logic.boolalg.Boolean, ExprCondPair)) or t.is_Relational:
+            continue  # an ExprCondPair is one piece of a Piecewise, which is checked as a whole
+        try:
+            with mpmath.workdps(30):
+                v = sp.lambdify((), t, modules=_MPMATH)()
+        except (ArithmeticError, ValueError, TypeError, NameError, NotImplementedError):
+            return True  # cannot be evaluated as a number: leave the tree out
+        if isinstance(v, mpmath.mpc) and abs(v.imag) > 1e-25 * max(1, abs(v)):
+            return True
+    return False
 
 
 def _extend(children):
@@ -182,7 +222,7 @@ def test_sympy_mathml_libsbml_round_trip(expr, pts):
     assert node is not None, "libsbml rejected the generated MathML"
     assert libsbml.writeMathMLToString(node)
     back = astnode_to_sympy(node)
-    assert _equal(expr, back, pts), f"{expr}  →  {back}"
+    assert _equal(_as_written(expr), back, pts), f"{expr}  →  {back}"
 
 
 @SETTINGS
@@ -192,7 +232,7 @@ def test_formula_string_round_trip(expr, pts):
     assume(_clear_of_literals(expr, pts))
     text = astnode_to_formula(sympy_to_astnode(expr))
     back = parse_formula(text, component_ids={"x", "y", "z"})
-    assert _equal(expr, back, pts), f"{expr}  →  {text!r}  →  {back}"
+    assert _equal(_as_written(expr), back, pts), f"{expr}  →  {text!r}  →  {back}"
 
 
 @SETTINGS
@@ -214,7 +254,9 @@ def test_boolean_round_trip(a, b, rel, op, c, d, rel2, pts):
         expr = sp.Piecewise((X, cond), (Y, True))
     except TypeError:  # comparing a non-real constant: not expressible in SBML
         assume(False)
+    except RecursionError:  # SymPy's Piecewise.eval, building the input itself (DEC-018)
+        assume(False)
     assume(not expr.has(sp.I, sp.zoo))
     assume(_clear_of_literals(expr, pts))
     back = astnode_to_sympy(sympy_to_astnode(expr))
-    assert _equal(expr, back, pts), f"{expr}  →  {back}"
+    assert _equal(_as_written(expr), back, pts), f"{expr}  →  {back}"
