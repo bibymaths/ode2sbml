@@ -115,6 +115,11 @@ Branch: `feat/l3v2-core-completion`.
   review, CITATION.cff/.zenodo.json, `requirements.txt`; matrix statuses; then the release gates
   (`uv build`, clean-venv install + quick start, git-cliff CHANGELOG), PR, merge, tag.
 
+## Release facts from the owner
+- PyPI trusted publishing is enabled for this repository, with no GitHub environment name.
+  `publish.yml` fits that: OIDC token, no `environment:`, upload from publish.yml itself; guarded
+  by `test_publish_matches_the_pypi_trusted_publisher`.
+
 ## Questions for the owner
 1. DEC-005: two constructs are proposed as out of scope for 0.2.0 (SBase content on the `<sbml>`
    container element; nested RDF annotations, kept verbatim but not modelled). OK?

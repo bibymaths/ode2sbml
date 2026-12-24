@@ -341,6 +341,17 @@ def test_D8_publish_is_gated_on_tests_for_the_tag():
                 assert step.get("with", {}).get("ref", "${{ github.ref }}") != "main"
 
 
+def test_publish_matches_the_pypi_trusted_publisher():
+    """PyPI trusts this repository's publish.yml with no GitHub environment (the owner's setting):
+    the upload job must run in publish.yml itself, mint an OIDC token, name no environment, and
+    also wait for the benchmark."""
+    publish = _wf("publish.yml")["jobs"]["publish"]
+    assert any("pypa/gh-action-pypi-publish" in str(s.get("uses", "")) for s in publish["steps"])
+    assert publish["permissions"]["id-token"] == "write"
+    assert "environment" not in publish
+    assert set(publish["needs"]) == {"tests", "benchmark"}
+    assert not any("password" in s.get("with", {}) for s in publish["steps"])  # OIDC, no API token
+
 # ---------------------------------------------------------------------------
 # D9 — dependency floors are real (tested in CI with a lowest-versions constraints file)
 # ---------------------------------------------------------------------------
