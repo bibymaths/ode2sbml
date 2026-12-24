@@ -6,7 +6,7 @@ Convention A is for Python functions with signature `func(t, y, p)` or `func(t, 
 
 Create `decay_function.py`:
 
-```python
+```python title="decay_function.py"
 state_vars = ["x"]
 param_names = ["k"]
 initial_conditions = {"x": 1.0}

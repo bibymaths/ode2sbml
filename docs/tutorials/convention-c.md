@@ -6,7 +6,7 @@ Convention C is for symbolic ODE systems represented as SymPy dictionaries.
 
 Create `decay_sympy.py`:
 
-```python
+```python title="decay_sympy.py"
 import sympy as sp
 
 x, k = sp.symbols("x k")

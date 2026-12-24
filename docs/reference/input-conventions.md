@@ -87,6 +87,9 @@ Rules worth knowing:
 ## Convention A — Python ODE function (restricted)
 
 ```python
+import ode2sbml
+
+
 def rhs(t, y, p):
     S, P = y
     k, = p

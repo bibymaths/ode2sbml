@@ -30,7 +30,12 @@ The package is centered on a small intermediate representation, `ODEModel`, and 
 ## Main capabilities
 
 - SBML Level 3 Version 2 XML generation.
-- PEtab v1 bundle generation.
+- Every SBML L3V2 Core construct: reactions, events, function definitions, units,
+  constraints, initial assignments, algebraic rules, notes, annotations and SBO terms
+  ([coverage matrix](reference/spec-coverage.md)).
+- Reading SBML back (`from_sbml`) and writing it as Python (`to_python`).
+- PEtab v1 and v2 bundle generation.
+- A benchmark against the SBML Test Suite ([results](benchmark.md)).
 - libSBML-based validation.
 - SymPy to SBML MathML conversion.
 - CLI auto-detection for three Python model conventions.
@@ -45,9 +50,9 @@ pip install ode2sbml
 For local development:
 
 ```bash
-git clone https://github.com/your-org/ode2sbml.git
+git clone https://github.com/bibymaths/ode2sbml.git
 cd ode2sbml
-pip install -e ".[docs]"
+uv sync --extra dev --extra docs
 ```
 
 !!! tip "Documentation dependencies"

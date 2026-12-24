@@ -28,7 +28,7 @@ Options:
 ode2sbml convert path/to/model.py --output build/petab_problem --format petab
 ```
 
-This writes a PEtab v1 bundle containing:
+By default this writes a PEtab v1 bundle containing:
 
 ```text
 build/petab_problem/

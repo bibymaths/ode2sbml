@@ -124,18 +124,28 @@ nav:
       - Convention A - scipy-style function: tutorials/convention-a.md
       - Convention B - dict model: tutorials/convention-b.md
       - Convention C - SymPy model: tutorials/convention-c.md
-      - PEtab export: tutorials/petab.md
+      - Reactions and kinetic laws: tutorials/reactions.md
+      - Events: tutorials/events.md
+      - Function definitions: tutorials/function-definitions.md
+      - Units: tutorials/units.md
+      - Notes, annotations and SBO: tutorials/annotations.md
+      - Reading SBML and to_python: tutorials/from-sbml.md
+      - PEtab export (v1 and v2): tutorials/petab.md
       - Validation workflow: tutorials/validation.md
   - API:
       - Overview: api/index.md
       - Model IR: api/model.md
       - Parser: api/parser.md
       - SBML writer: api/sbml_writer.md
+      - SBML reader: api/sbml_reader.md
+      - Python emitter: api/python_emitter.md
       - PEtab writer: api/petab_writer.md
       - MathML utilities: api/mathml_utils.md
       - Validator: api/sbml_validator.md
+      - Structural checks: api/structure.md
       - Annotations: api/annotations.md
   - Benchmark: benchmark.md
+  - Migrating from 0.1: migration.md
   - Reference:
       - Input conventions: reference/input-conventions.md
       - Troubleshooting: reference/troubleshooting.md

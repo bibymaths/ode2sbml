@@ -4,6 +4,8 @@ PEtab export writes an SBML model plus PEtab-compatible tabular files and a YAML
 
 ## CLI workflow
 
+With `decay_dict.py` from the [Convention B tutorial](convention-b.md):
+
 ```bash
 ode2sbml convert decay_dict.py --output build/decay_petab --format petab
 ```

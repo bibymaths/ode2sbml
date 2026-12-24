@@ -42,10 +42,11 @@ ode2sbml/
 1. A Python model is loaded from a file or imported as Python objects.
 2. The parser converts the source convention into `ODEModel`.
 3. `ODEModel` validates SBML-compatible identifiers and duplicate IDs.
-4. SBML export builds a libSBML document with compartments, species, parameters, rate rules, assignment rules, and events.
+4. SBML export builds a libSBML document with every SBML L3V2 Core component: function definitions, unit definitions, compartments, species, parameters, initial assignments, rules, constraints, reactions and events, each with its SBase content.
 5. Formula strings are parsed through SymPy and converted to SBML MathML AST nodes.
 6. Optional validation runs libSBML consistency and internal consistency checks.
-7. PEtab export writes SBML plus PEtab tables and a YAML manifest.
+7. PEtab export writes SBML plus PEtab tables and a YAML manifest (PEtab v1 or v2).
+8. `from_sbml` reads SBML back into the same `ODEModel`, and `to_python` writes the model as Convention B or C source.
 
 !!! warning "Boundary of responsibility"
     `ode2sbml` translates model structure. It does not prove biological correctness, parameter identifiability, or numerical stability of the ODE system.
@@ -54,12 +55,15 @@ ode2sbml/
 
 | Component | Responsibility |
 |---|---|
-| `model.py` | Defines `Compartment`, `Species`, `Parameter`, `RateRule`, `AssignmentRule`, `EventTrigger`, and `ODEModel`. |
+| `model.py` | Defines the IR: one Pydantic class per SBML Core component (`Compartment`, `Species`, `Reaction`, `Event`, `FunctionDefinition`, …) and `ODEModel`, which checks the model-level rules decidable from the IR. |
 | `parser.py` | Converts supported Python conventions into `ODEModel`. |
 | `mathml_utils.py` | Converts SymPy-parseable formulas and SymPy expressions into libSBML AST nodes. |
 | `sbml_writer.py` | Creates SBML Level 3 Version 2 documents and writes XML. |
-| `petab_writer.py` | Creates PEtab v1 bundles from `ODEModel`. |
-| `sbml_validator.py` | Wraps libSBML consistency checks. |
+| `sbml_reader.py` | `from_sbml`: reads SBML (any level, converted to L3V2) into `ODEModel`. |
+| `python_emitter.py` | `to_python`: writes Python source (Convention B or C) that rebuilds a model. |
+| `petab_writer.py` | Creates PEtab v1 bundles from `ODEModel`; `_petab_v2.py` writes PEtab v2. |
+| `sbml_validator.py` | Wraps libSBML consistency checks, with every category on and the rule id in each message. |
+| `structure.py` | Appendix B overdetermination check, algebraic loops, and the §8.2.3 per-event check. |
 | `annotations.py` | Provides SBO constants and MIRIAM annotation helpers. |
 | `cli.py` | Provides `convert` and `validate` commands. |
 
