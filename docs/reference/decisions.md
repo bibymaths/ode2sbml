@@ -47,3 +47,47 @@ file, `None` included, so it never invents values.
    nested part is not modelled as CVTerms.
 Both are marked ⛔ in `spec-coverage.md` and listed in STATUS.md for owner review.
 *Spec §4.1 p. 34, §6.5 p. 104.*
+
+**DEC-006 — 2026-12-24 — Which numeric literals get `sbml:units` (fix for D3)?**
+0.1.x stripped every `sbml:units`. sbmlmath's default would mark *every* literal as `dimensionless`,
+which is wrong in additive positions: in `S + 1` the literal has the units of `S`. Keeping that default
+would replace the 99505 warning ("cannot check") with a false unit-mismatch warning. Choice:
+(1) a literal written as `units(v, u)` gets `sbml:units="u"`;
+(2) a bare literal gets `dimensionless` only where dimensional analysis forces it: a factor of `times` or
+`divide`, either operand of `power`, the argument of `exp`/`ln`/`log`/`root`/`factorial`/trigonometric
+functions, or a `logbase`/`degree`. Unary minus, `abs`, `floor` and `ceiling` pass their context through;
+(3) anywhere else (`plus`, binary `minus`, relational operators, `min`/`max`, `piecewise` values, the top
+level, function-definition calls), no units are written.
+The reader drops exactly the `dimensionless` annotations the writer would re-create from context, and turns
+every other literal unit into `units(v, u)`, so units round-trip without loss.
+*Spec §3.4.2 p. 22, §3.4.12 p. 31.*
+
+**DEC-007 — 2026-12-24 — IR schema versioning and 0.1.x JSON.**
+`ODEModel.schema_version = "0.2"`. JSON without `schema_version` is treated as 0.1.x: `EventTrigger`-shaped
+events are converted to `Event`, and `Species.initial_value` becomes `initial_amount`. Where a 0.1.x file
+says `constant=true` for a component that a rule or event changes (which 0.1.x wrote as invalid SBML), the
+flag is migrated to `false` rather than rejected. For new input, an explicit `constant=True` on a rule
+target is an error (rules 20903, 20904, 21212), and a default `constant` is switched to `False`.
+*Standing order §3 (backward compatibility); spec §3.4.10 p. 30.*
+
+**DEC-008 — 2026-12-24 — Where the dependency floors are tested.**
+sbmlmath ≥ 0.6 needs Python ≥ 3.11 and petab ≥ 0.9 needs Python ≥ 3.12, so on Python 3.10 the newest
+installable releases are sbmlmath 0.5.0 and petab 0.7.0. The floors are therefore sbmlmath 0.5.0 and
+petab 0.7.0. The other floors (python-libsbml 5.20.4, which sbmlmath requires; pydantic 2.10, which
+petab 0.7 requires) follow from those. The exact floors are installed from `ci/constraints-lowest.txt`
+and tested on Python 3.10 only, because numpy 1.24 and pandas 1.5 have no wheels for 3.12+. "Latest"
+runs on 3.10–3.13. PEtab v2 export may need a newer petab (Phase 4 decides).
+*Standing order §9, D9.*
+
+**DEC-009 — 2026-12-24 — Where to fix D1 (undeclared assignment-rule targets).**
+In the writer, not in the IR. The IR keeps `parameters` as the user declared them (0.1.x callers and tests
+rely on `get_parameter_ids()`). `ODEModel.implicit_parameter_ids()` lists assignment-rule targets that are
+not declared anywhere, and the writer emits each as `<parameter constant="false"/>` with no value or
+units. Those ids still take part in the shared SId namespace check.
+*Spec §4.9.3 p. 62; Appendix A rule 20901.*
+
+**DEC-010 — 2026-12-24 — Unknown keyword arguments on IR classes.**
+All IR classes use `extra="forbid"`. A misspelt attribute such as `inital_amount` would otherwise be
+silently ignored, and the model would differ from the user's intent. 0.1.x keys that changed (for
+example `initial_value`, `trigger_formula`) are mapped explicitly before validation.
+*Spec §4 (attribute sets per class).*
