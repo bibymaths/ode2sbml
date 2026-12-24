@@ -169,6 +169,7 @@ def _species(id_, comp, *, amount=None, conc=None, hosu=False, bc=False, const=F
 
 
 def example_7_01() -> ODEModel:
+    """Spec §7.1 (p. 113): simple enzyme reaction."""
     return _l3_model(
         time_units="second",
         extent_units="mole",
@@ -259,6 +260,7 @@ def _michaelis_menten(veq: str, vcat: str, kon, koff, kcat) -> list[Reaction]:
 
 
 def example_7_02() -> ODEModel:
+    """Spec §7.2 (p. 115): conversion factors."""
     units = _conversion_units()
     return _l3_model(
         time_units="second",
@@ -295,6 +297,7 @@ def example_7_02() -> ODEModel:
 
 
 def example_7_03() -> ODEModel:
+    """Spec §7.3 (p. 118): conversion factors, alternative formulation."""
     return _l3_model(
         time_units="second",
         extent_units="mole",
@@ -331,6 +334,7 @@ def example_7_03() -> ODEModel:
 
 
 def example_7_04() -> ODEModel:
+    """Spec §7.4 (p. 120): discrete dimerization."""
     def sref(species, stoichiometry, sbo):
         return SpeciesReference(species=species, stoichiometry=stoichiometry, constant=True, sbo_term=sbo)
 
@@ -392,6 +396,7 @@ _STANDARD_UNITS = dict(time_units="second", substance_units="mole", volume_units
 
 
 def example_7_05() -> ODEModel:
+    """Spec §7.5 (p. 124): assignment rules."""
     return _l3_model(
         **_STANDARD_UNITS,
         unit_definitions=[_ud("per_second", ("second", -1))],
@@ -431,6 +436,7 @@ def example_7_05() -> ODEModel:
 
 
 def example_7_06() -> ODEModel:
+    """Spec §7.6 (p. 126): algebraic rules."""
     return _l3_model(
         **_STANDARD_UNITS,
         unit_definitions=[
@@ -479,6 +485,7 @@ def example_7_06() -> ODEModel:
 
 
 def example_7_07() -> ODEModel:
+    """Spec §7.7 (p. 128): boundaryCondition × constant (Table 4)."""
     return _l3_model(
         id="BoundaryCondExampleModel",
         **_STANDARD_UNITS,
@@ -516,6 +523,7 @@ def example_7_07() -> ODEModel:
 
 
 def example_7_08() -> ODEModel:
+    """Spec §7.8 (p. 130): multi-compartment model."""
     return _l3_model(
         name="LotkaVolterra_tranport",  # sic
         **_STANDARD_UNITS,
@@ -574,6 +582,7 @@ def example_7_08() -> ODEModel:
 
 
 def example_7_09() -> ODEModel:
+    """Spec §7.9 (p. 133): function definitions."""
     return _l3_model(
         id="Example",
         **_STANDARD_UNITS,
@@ -604,6 +613,7 @@ def example_7_09() -> ODEModel:
 
 
 def example_7_10() -> ODEModel:
+    """Spec §7.10 (p. 134): delay functions."""
     return _l3_model(
         **_STANDARD_UNITS,
         unit_definitions=[
@@ -633,6 +643,7 @@ def example_7_10() -> ODEModel:
 
 
 def example_7_11() -> ODEModel:
+    """Spec §7.11 (p. 135): events."""
     def switch(trigger, value):
         return Event(
             use_values_from_trigger_time=True,
@@ -673,6 +684,7 @@ def _xhtml(text: str) -> str:
 
 
 def example_7_12() -> ODEModel:
+    """Spec §7.12 (p. 137): two-dimensional compartments."""
     def law(formula, notes, *local):
         return KineticLaw(
             formula=formula,
@@ -772,6 +784,7 @@ def example_7_12() -> ODEModel:
 
 
 def example_7_13() -> ODEModel:
+    """Spec §7.13 (p. 141): reaction at a membrane."""
     return _l3_model(
         id="Model_1",
         name="Reaction on membrane",
@@ -829,6 +842,7 @@ def example_7_13() -> ODEModel:
 
 
 def example_7_14() -> ODEModel:
+    """Spec §7.14 (p. 143): non-persistent trigger with a delay."""
     def sp(id_, conc, **kw):
         return _species(id_, "compartment", conc=conc, units="mole", **kw)
 
@@ -863,6 +877,7 @@ def example_7_14() -> ODEModel:
 
 
 def section_8_2_3() -> ODEModel:
+    """Spec §8.2.3 (p. 151): fully determined model with an algebraic rule and an event."""
     return _l3_model(
         id="example",
         **_STANDARD_UNITS,
@@ -927,5 +942,5 @@ def test_hand_built_model_matches_spec_example(fixture):
 
 @pytest.mark.parametrize("fixture", sorted(EXAMPLES))
 def test_spec_example_survives_read_and_write(fixture):
-    """from_sbml then the writer give the spec's document back (Phase 2c reader)."""
+    """Spec §7 (pp. 113-145): from_sbml then the writer give the spec's document back."""
     assert_same_as_spec(from_sbml((FIXTURES / fixture).read_text()), fixture)

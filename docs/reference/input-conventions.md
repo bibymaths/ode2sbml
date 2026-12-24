@@ -128,7 +128,7 @@ the attributes of the IR class named in the table.
 | `units` | `{"time": …, "substance": …, "volume": …, "area": …, "length": …, "extent": …}` | model unit attributes (also `time_units`, … as top-level keys) |
 | `conversion_factor` | id | model conversion factor |
 | `time_symbols`, `avogadro_symbol` | list / str | names that mean time / Avogadro in formulas |
-| `compartments` | `{id: size}` or `{id: {…}}` | `Compartment` (`size`, `spatial_dimensions`, `units`, `constant`). Default `{"cell": 1.0}` |
+| `compartments` | `{id: size}` or `{id: {…}}` | `Compartment` (`size`, `spatial_dimensions`, `units`, `constant`). Default: one compartment `cell` of size 1, marked SBO:0000410 (implicit compartment, §8.2.2) |
 | `species` (alias `initial_conditions`) | `{id: initial_amount}` or `{id: {…}}` | `Species` (`compartment` defaults to the first compartment; `initial_amount` **or** `initial_concentration`; `units`, `has_only_substance_units`, `boundary_condition`, `constant`, `conversion_factor`) |
 | `parameters` | `{id: value}` or `{id: {…}}` | `Parameter` (`value`, `units`, `constant`). Units default to `parameter_units[id]` or `dimensionless` |
 | `parameter_units` | `{id: unit}` | units for the short parameter form (0.1.x) |

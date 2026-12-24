@@ -73,7 +73,8 @@ def test_assignment_and_algebraic_rule_for_one_variable():
 
 
 def test_algebraic_rule_may_take_any_free_variable():
-    """Matching, not first-come assignment: x is taken by its rule, y is left for the algebraic rule."""
+    """Spec §3.4.9 (p. 29), Appendix B: matching, not first-come assignment: x is taken by its
+    rule, y is left for the algebraic rule."""
     m = _model(
         _doc(
             _XY + "<listOfRules>"
@@ -162,7 +163,8 @@ def test_assignment_rule_cycle_is_a_loop():
 
 
 def test_loop_through_a_kinetic_law():
-    """§4.11.8 (p. 79): a reaction id in math is its rate, so x = R with R's rate using x is a loop."""
+    """§4.9.5 (p. 64), §4.11.8 (p. 79): a reaction id in math is its rate, so x = R with R's rate
+    using x is a loop."""
     m = _model(
         _doc(
             '<listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>'

@@ -640,12 +640,15 @@ def test_s3_4_1_max_min_without_arguments_rejected(fn):
 @pytest.mark.parametrize("formula, cn_type", [("2", "integer"), ("2.5", "real"), ("1.5e300", "e-notation"),
                                               ("Rational(1, 3)", "rational")])
 def test_s3_4_2_cn_types(formula, cn_type):
-    """§3.4.2 (p. 21): cn of type integer, real, e-notation and rational round-trip by value."""
+    """§3.4.2 (p. 21): cn of type integer, real, e-notation and rational round-trip by value;
+    a rational uses the §3.4.1 (p. 20) sep token."""
     ast, back = _ia_math(formula)
     got = _value(back, back.initial_assignments[0].formula)
     assert got == pytest.approx(float(eval(formula, {"Rational": lambda a, b: a / b})))
     if cn_type in ("integer", "rational"):
         assert f'type="{cn_type}"' in _mathml(ast)
+    if cn_type == "rational":  # §3.4.1 (p. 20): the sep token separates numerator and denominator
+        assert "<sep/>" in _mathml(ast)
 
 
 def test_s3_4_2_cn_sbml_units():
@@ -908,8 +911,8 @@ def test_s4_2_1_model_sbo_term():
     ("length_units", "metre", "getLengthUnits"), ("extent_units", "item", "getExtentUnits"),
 ])
 def test_s4_2_2_to_4_2_5_model_unit_attributes(attr, value, getter):
-    """§4.2.2-§4.2.5 (pp. 38-39): substanceUnits, timeUnits, volumeUnits, areaUnits,
-    lengthUnits and extentUnits are written as given, or left unset, and read back."""
+    """§4.2.2 substanceUnits, §4.2.3 timeUnits, §4.2.4 volumeUnits/areaUnits/lengthUnits and
+    §4.2.5 extentUnits (pp. 38-39) are written as given, or left unset, and read back."""
     uds = [UnitDefinition(id="metre_sq", units=[Unit(kind="metre", exponent=2)])]
     sm, back, _ = write_read(_model(unit_definitions=uds, **{attr: value}))
     assert getattr(sm, getter)() == value and getattr(back, attr) == value

@@ -230,6 +230,7 @@ SETTINGS = settings(
 @SETTINGS
 @given(expr=exprs, pts=st.lists(points, min_size=3, max_size=3))
 def test_sympy_mathml_libsbml_round_trip(expr, pts):
+    """Spec §3.4.1 (pp. 20-21): random expression trees over the MathML subset survive SymPy -> MathML -> libsbml -> SymPy."""
     assume(_clear_of_literals(expr, pts))
     node = sympy_to_astnode(expr)
     assert node is not None, "libsbml rejected the generated MathML"
@@ -260,6 +261,7 @@ def test_formula_string_round_trip(expr, pts):
     pts=st.lists(points, min_size=3, max_size=3),
 )
 def test_boolean_round_trip(a, b, rel, op, c, d, rel2, pts):
+    """Spec §3.4.1 (p. 21): relational and logical operators survive the round trip."""
     assume(_compares_a_variable(a, b) and _compares_a_variable(c, d))
     try:
         cond = op(rel(a, b), rel2(c, d))

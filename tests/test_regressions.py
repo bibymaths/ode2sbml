@@ -40,6 +40,7 @@ def _find_ast(node: libsbml.ASTNode, ast_type: int) -> bool:
 
 
 def test_D1_assignment_rule_target_is_declared_parameter():
+    """D1, spec §4.9.3 (p. 62) and §4.7.4 (p. 55): an assignment-rule target is declared as a non-constant parameter."""
     m = ode2sbml.from_dict(
         {
             "species": {"S": 1},
@@ -122,6 +123,7 @@ def test_D2_component_named_like_time_symbol_is_rejected():
 
 
 def test_D3_multiplicative_literal_keeps_dimensionless_units():
+    """D3, spec §3.4.2 (p. 22): sbml:units on cn is kept; a factor literal is dimensionless."""
     node = formula_to_astnode("2*k*S")
     xml = libsbml.writeMathMLToString(node)
     assert re.search(r'<cn[^>]*sbml:units="dimensionless"[^>]*>\s*2\s*</cn>', xml)
@@ -135,6 +137,7 @@ def test_D3_additive_literal_gets_no_invented_units():
 
 
 def test_D3_no_undeclared_units_warning_for_fully_declared_model():
+    """D3, spec §3.4.12 (p. 31): a fully declared model gets no undeclared-units warning (99505)."""
     m = ode2sbml.from_dict(
         {
             "species": {"S": 1.0},
@@ -153,6 +156,7 @@ def test_D3_no_undeclared_units_warning_for_fully_declared_model():
 
 
 def test_D4_species_initial_concentration_is_written():
+    """D4, spec §4.6.4 (p. 50): initialConcentration is written as such."""
     m = ODEModel(
         id="m",
         name="m",
@@ -217,6 +221,7 @@ def _event_model(ev) -> ODEModel:
 
 
 def test_D5_event_flags_and_delay_expression_are_written():
+    """D5, spec §4.12.1-§4.12.4 (pp. 81-84): trigger flags (§4.12.2), useValuesFromTriggerTime and a delay expression are written."""
     ev = ode2sbml.Event(
         id="e1",
         trigger=ode2sbml.Trigger(formula="S < 0.5", persistent=False, initial_value=True),
@@ -236,6 +241,7 @@ def test_D5_event_flags_and_delay_expression_are_written():
 
 
 def test_D5_legacy_event_trigger_float_delay_still_works():
+    """D5, spec §4.12.4 (p. 84): the 0.1 EventTrigger float delay is still accepted."""
     ev = EventTrigger(trigger_formula="t >= 1", assignments={"S": "0"}, delay=2.5)
     doc = model_to_sbml_doc(_event_model(ev))
     assert sbml_errors(doc) == []

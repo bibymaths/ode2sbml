@@ -83,30 +83,51 @@ def test_validator_agrees_with_every_syntactic_case():
 
 #: Spec sections whose *simulation* semantics the writer must preserve, and the SBML Test Suite
 #: tags (component or test tags of the case) that exercise them. Spec of record: SBML L3V2
-#: Core Release 2; the coverage matrix cites these ids.
+#: Core Release 2 (pages in the comments); the coverage matrix cites these ids, e.g.
+#: ``test_spec_semantics_by_tag[§4.6.5]``.
 SPEC_TAGS: dict[str, tuple[str, ...]] = {
-    "§3.4.1 MathML operators (p. 20)": ("L3v2MathML", "UncommonMathML"),
-    "§3.4.4 boolean/numeric swap (p. 24)": ("BoolNumericSwap",),
-    "§3.4.6 csymbol time (p. 25)": ("CSymbolTime",),
-    "§3.4.6 csymbol avogadro (p. 25)": ("CSymbolAvogadro",),
-    "§3.4.6 csymbol delay (p. 26)": ("CSymbolDelay",),
-    "§3.4.6 csymbol rateOf (p. 26)": ("CSymbolRateOf",),
-    "§3.4.8 initial values (p. 28)": ("InitialAssignment", "InitialValueReassigned"),
-    "§4.3 FunctionDefinition (p. 40)": ("FunctionDefinition",),
-    "§4.5 compartments (p. 46)": ("0D-Compartment", "NonUnityCompartment", "NonConstantCompartment",
+    # MathML operators (p. 20)
+    "§3.4.1": ("L3v2MathML", "UncommonMathML"),
+    # boolean/numeric swap (p. 24)
+    "§3.4.4": ("BoolNumericSwap",),
+    # csymbol time (p. 25)
+    "§3.4.6-time": ("CSymbolTime",),
+    # csymbol avogadro (p. 25)
+    "§3.4.6-avogadro": ("CSymbolAvogadro",),
+    # csymbol delay (p. 26)
+    "§3.4.6-delay": ("CSymbolDelay",),
+    # csymbol rateOf (p. 26)
+    "§3.4.6-rateOf": ("CSymbolRateOf",),
+    # initial values (p. 28)
+    "§3.4.8": ("InitialAssignment", "InitialValueReassigned"),
+    # FunctionDefinition (p. 40)
+    "§4.3": ("FunctionDefinition",),
+    # compartments (p. 46)
+    "§4.5": ("0D-Compartment", "NonUnityCompartment", "NonConstantCompartment",
                                   "MultiCompartment"),
-    "§4.6.5 amount/concentration, Table 5 (p. 51)": ("HasOnlySubstanceUnits", "Concentration", "Amount"),
-    "§4.6.6 boundaryCondition and constant (p. 51)": ("BoundaryCondition", "ConstantSpecies"),
-    "§4.6.8 variable compartment size (p. 53)": ("NonConstantCompartment", "VolumeConcentrationRates"),
-    "§4.9.2 algebraic rules (p. 61)": ("AlgebraicRule",),
-    "§4.9.3 assignment rules (p. 62)": ("AssignmentRule",),
-    "§4.9.4 rate rules (p. 63)": ("RateRule",),
-    "§4.11.3 variable stoichiometry (p. 71)": ("AssignedVariableStoichiometry", "AssignedConstantStoichiometry",
+    # amount/concentration, Table 5 (p. 51)
+    "§4.6.5": ("HasOnlySubstanceUnits", "Concentration", "Amount"),
+    # boundaryCondition and constant (p. 51)
+    "§4.6.6": ("BoundaryCondition", "ConstantSpecies"),
+    # variable compartment size (p. 53)
+    "§4.6.8": ("NonConstantCompartment", "VolumeConcentrationRates"),
+    # algebraic rules (p. 61)
+    "§4.9.2": ("AlgebraicRule",),
+    # assignment rules (p. 62)
+    "§4.9.3": ("AssignmentRule",),
+    # rate rules (p. 63)
+    "§4.9.4": ("RateRule",),
+    # variable stoichiometry (p. 71)
+    "§4.11.3": ("AssignedVariableStoichiometry", "AssignedConstantStoichiometry",
                                                 "SpeciesReferenceInMath"),
-    "§4.11.6 local parameters (p. 75)": ("LocalParameters",),
-    "§4.11.7 reaction rates in species ODEs (p. 77)": ("Reaction", "NonUnityStoichiometry", "ReversibleReaction"),
-    "§4.11.7 conversion factors (p. 78)": ("ConversionFactors",),
-    "§4.12.7 event execution (p. 89)": ("EventNoDelay", "EventWithDelay", "EventPriority", "EventIsPersistent",
+    # local parameters (p. 75)
+    "§4.11.6": ("LocalParameters",),
+    # reaction rates in species ODEs (p. 77)
+    "§4.11.7-rates": ("Reaction", "NonUnityStoichiometry", "ReversibleReaction"),
+    # conversion factors (p. 78)
+    "§4.11.7-conversion": ("ConversionFactors",),
+    # event execution (p. 89)
+    "§4.12.7": ("EventNoDelay", "EventWithDelay", "EventPriority", "EventIsPersistent",
                                         "EventIsNotPersistent", "EventT0Firing", "EventUsesTriggerTimeValues",
                                         "EventUsesAssignmentTimeValues", "RandomEventExecution"),
 }
