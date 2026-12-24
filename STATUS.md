@@ -20,18 +20,19 @@ Branch: `feat/l3v2-core-completion`.
 - [x] 2b Math: csymbols, full §3.4.1 operator list, `sbml:units` kept (D3), function calls, hypothesis tests
 - [x] 2c Writer: everything in the IR, units from usage, D1/D2/D4/D5, auto metaid, notes everywhere
 - [x] 2d Reader `from_sbml` (1533/1533 Core L3V2 suite cases read + write with 0 new libsbml errors)
-- [ ] 2e Python emitter `to_python`
-- [ ] 2f Parsers A/B/C extended; `docs/reference/input-conventions.md`
+- [x] 2e Python emitter `to_python` (Conventions B and C; f030943)
+- [x] 2f Parsers A/B/C extended; `docs/reference/input-conventions.md`
   - [x] Convention B keys and Convention C keywords for every Core construct (`tests/test_parser_extensions.py`)
-  - [ ] Convention A explicit `time` argument mapping; `docs/reference/input-conventions.md`
-- [ ] 2g Golden fixtures for spec §7.1–7.14
-- [ ] 2h Validation: all categories, strict mode, Appendix B, algebraic loops, CLI rule IDs
+  - [x] Convention A explicit `time` argument mapping; `docs/reference/input-conventions.md` (f030943)
+- [x] 2g Golden fixtures for spec §7.1–7.14 and §8.2.3: built by hand and read back, both match the spec XML (7597596)
+- [x] 2h Validation: all categories, strict mode, Appendix B, algebraic loops, §8.2.3 events, CLI rule IDs (ecd2433)
 
 ### Phase 3 — SBML Test Suite benchmark (§6)
 - [x] Runner + `testsuite` marker; pinned test-suite release (3.5.0, SHA-256 checked); scope filter from tags
 - [ ] Round trip A; round trip B; syntactic suite
   - [x] Round trip A: 1485/1485 reference-pass cases pass
-  - [ ] Round trip B (needs 2e); syntactic suite; structural check for the 48 delay cases the reference cannot simulate
+  - [x] Round trip B: Conventions B and C each pass 1485/1485 (f030943)
+  - [ ] Syntactic suite (also cross-check `structure` against libsbml 10601/20906 fail cases); structural check for the 48 delay cases the reference cannot simulate
 - [ ] `docs/benchmark.md` generated; release bar met (generated for f71db15; regenerate from the release commit)
 
 ### Phase 4 — PEtab v1/v2 (§7)
@@ -66,17 +67,31 @@ Branch: `feat/l3v2-core-completion`.
 - Dependency floors chosen so they install and pass on Python 3.10 (DEC-008): sbmlmath 0.5.0,
   petab 0.7.0, python-libsbml 5.20.4, pydantic 2.10.
 
+### 2026-12-24 — session 3
+- `to_python` emitter, Convention A time argument, input-conventions reference; round trip B (f030943).
+- Benchmark page in the docs nav; DEC-017 (libsbml writes 15 significant digits), upstream draft (5b80cdb).
+- 2g golden tests for §7.1–7.14, §8.2.3 (7597596). Page numbers checked mechanically against the PDF:
+  printed page = PDF page (the cover is page 1); two wrong pages in the fixtures README fixed.
+- Intermittent property-test hang traced to SymPy 1.14 (`Piecewise` with a constant complex comparison
+  never returns; segfaults under hypothesis' raised recursion limit). Test generators avoid it; it is a
+  reachable hang for such (pathological) input documents: DEC-018, upstream draft (6fa2a83).
+- 2h validation (ecd2433): DEC-019 for the §8.2.3 per-event check.
+- Owner suggested three Rust SBML crates (libsbmlsim/sbml-rs, carrascomj/rust_sbml, EnzymeML/libsbml-rs)
+  for the harness. Reviewed: none runs the test suite, and harness time is simulation, not parsing; to be
+  cited in `docs/reference/prior-art.md`.
+
 ## Current numbers
-- Tests: 172 passed (py3.12, latest deps); 170 passed + 2 skipped (tomllib) on py3.10 with the exact floors. Coverage: 90%
-  (model 87%, mathml_utils 86%, sbml_writer 88%, sbml_reader 92%, parser 91%, cli 78%).
-- SBML Test Suite 3.5.0: 1823 semantic cases; 1533 in scope; reference passes 1485; round trip A
-  passes 1485/1485 (100%) with 0 new libsbml errors. The 48 reference failures are all delay
-  (DDE) cases that libroadrunner cannot simulate.
+- Tests: 271 passed (py3.12, latest deps), coverage 92% (sbml_validator 97%, structure 98%, cli 83%).
+  py3.10 floors last run at session 2 (170 passed + 2 skipped); rerun before release.
+- SBML Test Suite 3.5.0: 1823 semantic cases; 1533 in scope; reference passes 1485; round trip A and
+  round trip B (Conventions B and C) each pass 1485/1485 with 0 new libsbml errors. The 48 reference
+  failures are all delay (DDE) cases that libroadrunner cannot simulate.
 
 ## Next
-- 2e `to_python` + round trip B; 2f Convention A `time` + `docs/reference/input-conventions.md`;
-  2g golden fixtures §7.1–7.14; 2h validation (strict mode, Appendix B, algebraic loops, CLI rule ids);
-  syntactic suite; structural check for delay cases; Phase 4 PEtab v2; Phases 5–6; release gates.
+- Phase 3: syntactic suite (+ structure cross-check on its 10601/20906 cases); structural check for the
+  48 delay cases; scheduled CI benchmark job; regenerate `docs/benchmark.md` from the release commit.
+- Phase 4 PEtab v2 writer, lint + round trip for v1/v2, petab floor; Phase 5 prior art; Phase 6 docs,
+  README table, migration note, CITATION/zenodo, requirements.txt; release gates.
 
 ## Questions for the owner
 1. DEC-005: two constructs are proposed as out of scope for 0.2.0 (SBase content on the `<sbml>`
