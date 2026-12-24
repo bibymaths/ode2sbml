@@ -2053,3 +2053,89 @@ def test_s8_2_5_event_ordering_documented():
     say so."""
     text = (ROOT / "docs" / "reference" / "input-conventions.md").read_text()
     assert "§8.2.5" in text
+
+
+# ---------------------------------------------------------------------------
+# Appendix A (pp. 155-174): rules the IR validator guarantees, not covered above
+# ---------------------------------------------------------------------------
+
+_APPENDIX_A_IR_CASES = {
+    "10214": dict(parameters=[Parameter(id="q")],
+                  initial_assignments=[InitialAssignment(symbol="q", formula="g(1)")]),
+    "10215": dict(parameters=[Parameter(id="q")],
+                  initial_assignments=[InitialAssignment(symbol="q", formula="zz + 1")]),
+    "10219": dict(function_definitions=[FunctionDefinition(id="f", arguments=["a", "b"], formula="a")],
+                  parameters=[Parameter(id="q")], initial_assignments=[InitialAssignment(symbol="q", formula="f(1)")]),
+    "10223": dict(parameters=[Parameter(id="q", constant=False)],
+                  assignment_rules=[AssignmentRule(variable="q", formula="rateOf(S + 1)")]),
+    "10224": dict(parameters=[Parameter(id="p", constant=False), Parameter(id="q", constant=False)],
+                  assignment_rules=[AssignmentRule(variable="p", formula="1"),
+                                    AssignmentRule(variable="q", formula="rateOf(p)")]),
+    "10306": dict(parameters=[Parameter(id="p", constant=False)],
+                  assignment_rules=[AssignmentRule(variable="p", formula="1")],
+                  events=[Event(trigger=Trigger(formula="t > 1"), assignments=[EventAssignment(variable="p", formula="2")])]),
+    "20304": dict(function_definitions=[FunctionDefinition(id="f", arguments=["a"], formula="a*t")]),
+    "20610": dict(rate_rules=[RateRule(variable="S", formula="0")],
+                  reactions=[Reaction(id="r", reactants=[SpeciesReference(species="S", stoichiometry=1)],
+                                      kinetic_law=KineticLaw(formula="k*S"))]),
+    "20901": dict(assignment_rules=[AssignmentRule(variable="r", formula="1")],
+                  reactions=[Reaction(id="r", reactants=[SpeciesReference(species="S", stoichiometry=1)],
+                                      kinetic_law=KineticLaw(formula="k*S"))]),
+}
+
+
+@pytest.mark.parametrize("rule", list(_APPENDIX_A_IR_CASES))
+def test_appendix_a_ir_validator_rules(rule):
+    """Appendix A (pp. 155-174): rules guaranteed by the IR validator are refused before any
+    SBML is written, with the rule id in the message."""
+    with pytest.raises(ValueError, match=rule):
+        model_to_sbml_string(_model(**_APPENDIX_A_IR_CASES[rule]))
+
+
+def test_appendix_a_20204_species_need_a_compartment():
+    """Appendix A rule 20204 (p. 160): a model with species needs a compartment; the IR
+    reports the missing reference (20601, the rule libsbml raises alongside)."""
+    with pytest.raises(ValueError, match="20601"):
+        _model(compartments=[], species=[Species(id="S", compartment="c", initial_amount=1)])
+
+
+def test_appendix_a_10224_rate_of_an_algebraic_variable():
+    """Appendix A rule 10224 (p. 157), spec §3.4.6 (p. 26): the target of rateOf must not be
+    determined by an algebraic rule."""
+    with pytest.raises(ValueError, match="10224"):
+        model_to_sbml_string(_model(
+            parameters=[Parameter(id="x", constant=False, value=1), Parameter(id="q", constant=False)],
+            algebraic_rules=[AlgebraicRule(formula="x - 1")],
+            assignment_rules=[AssignmentRule(variable="q", formula="rateOf(x)")]))
+
+
+@pytest.mark.parametrize("how", ["assignment", "algebraic"])
+def test_appendix_a_10225_rate_of_a_concentration_with_assigned_compartment(how):
+    """Appendix A rule 10225 (p. 157), spec §3.4.6 (p. 26): for rateOf of a concentration
+    species, its compartment must not be an assignment-rule variable nor determined by an
+    algebraic rule."""
+    kw = dict(compartments=[Compartment(id="c", size=1.0, constant=False)],
+              species=[Species(id="S", compartment="c", initial_concentration=1.0, has_only_substance_units=False)],
+              parameters=[Parameter(id="q", constant=False)],
+              assignment_rules=[AssignmentRule(variable="q", formula="rateOf(S)")])
+    if how == "assignment":
+        kw["assignment_rules"] = kw["assignment_rules"] + [AssignmentRule(variable="c", formula="2")]
+    else:
+        kw["algebraic_rules"] = [AlgebraicRule(formula="c - 2")]
+    with pytest.raises(ValueError, match="10225"):
+        model_to_sbml_string(_model(**kw))
+    amount = dict(kw, species=[Species(id="S", compartment="c", initial_amount=1.0)])
+    write_read(_model(**amount))  # an amount species: its compartment does not matter
+
+
+def test_appendix_a_ir_validator_rules_all_have_tests():
+    """Appendix A (pp. 155-174): every rule docs/reference/spec-coverage-appendix-a.md marks
+    'IR validator' has a test that triggers it and matches its rule id."""
+    import runpy
+
+    table = runpy.run_path(str(ROOT / "scripts" / "gen_appendix_a.py"), run_name="appendix_a")["G"]
+    irv = {rule for rule, (guarantee, _, _) in table.items() if guarantee == "IR validator"}
+    sources = "\n".join(p.read_text() for p in (ROOT / "tests").glob("test_*.py"))
+    matched = {rid for m in re.finditer(r'match=r?"([^"]*)"', sources) for rid in re.findall(r"\d{5}", m.group(1))}
+    matched |= set(_APPENDIX_A_IR_CASES)
+    assert sorted(irv - matched) == []

@@ -1186,6 +1186,7 @@ class ODEModel(SBase):
                                 f"{where}: rateOf({arg.name}) targets an assignment-rule "
                                 "variable (rule 10224)."
                             )
+                        self._check_rate_of_target(where, arg.name)
 
         for where, formula, extra in self.iter_formulas():
             check(where, formula, extra)
@@ -1193,6 +1194,53 @@ class ODEModel(SBase):
             check(f"function '{f.id}'", f.formula, set(f.arguments), in_lambda=True)
         self._check_recursion()
         del assigned
+
+    def algebraic_variables(self) -> set[str]:
+        """Variables the algebraic rules determine: the Appendix B matching (p. 175) of the
+        model's equations, with the algebraic rules matched last."""
+        from .validators.structure import matching
+
+        variables = {c.id for c in self.compartments if not c.constant}
+        variables |= {s.id for s in self.species if not s.constant}
+        variables |= {p.id for p in self.parameters if not p.constant}
+        variables |= set(self.implicit_parameter_ids())
+        for r in self.reactions:
+            variables.add(r.id)
+            variables |= {sr.id for sr in (*r.reactants, *r.products) if sr.id and not sr.constant}
+        equations: list[tuple[str, set[str]]] = []
+        for r in self.reactions:
+            if r.kinetic_law is not None:
+                for sr in (*r.reactants, *r.products):
+                    s = next((x for x in self.species if x.id == sr.species), None)
+                    if s is not None and not s.boundary_condition and not s.constant:
+                        equations.append((f"species {s.id}", {s.id}))
+                equations.append((f"kinetic law {r.id}", {r.id} & variables))
+        for rule in (*self.assignment_rules, *self.rate_rules):
+            equations.append((f"rule {rule.variable}", {rule.variable} & variables))
+        first_algebraic = len(equations)
+        ident = re.compile(r"[A-Za-z_]\w*")
+        for i, ar in enumerate(self.algebraic_rules):
+            if ar.formula:
+                equations.append((f"algebraic {i}", set(ident.findall(ar.formula)) & variables))
+        _, owner = matching(equations)
+        return {v for v, eq in owner.items() if eq >= first_algebraic}
+
+    def _check_rate_of_target(self, where: str, target: str) -> None:
+        """Rules 10224 and 10225 (spec §3.4.6 p. 26)."""
+        algebraic = self.algebraic_variables() if self.algebraic_rules else set()
+        if target in algebraic:
+            raise ValueError(
+                f"{where}: rateOf({target}) targets a variable determined by an algebraic "
+                "rule (rule 10224)."
+            )
+        sp_ = next((s for s in self.species if s.id == target), None)
+        if sp_ is not None and not sp_.has_only_substance_units:
+            assigned = {r.variable for r in self.assignment_rules}
+            if sp_.compartment in assigned | algebraic:
+                raise ValueError(
+                    f"{where}: rateOf({target}) of a concentration species whose compartment "
+                    f"'{sp_.compartment}' is set by an assignment or algebraic rule (rule 10225)."
+                )
 
     def _check_recursion(self) -> None:
         """No (mutually) recursive FunctionDefinitions (rule 20303)."""

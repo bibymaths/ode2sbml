@@ -66,6 +66,14 @@ def _rules(m: libsbml.Model, kinds: tuple[str, ...]):
 
 def _unmatched(equations: list[tuple[str, set[str]]]) -> list[str]:
     """Labels of the equations a maximum bipartite matching leaves unmatched."""
+    return matching(equations)[0]
+
+
+def matching(equations: list[tuple[str, set[str]]]) -> tuple[list[str], dict[str, int]]:
+    """Maximum bipartite matching of equations to variables (Appendix B, p. 175).
+
+    Returns the labels of unmatched equations and ``{variable: equation index}``.
+    """
     owner: dict[str, int] = {}  # variable -> index of the equation it is matched to
     unmatched = []
     for start, (label, _) in enumerate(equations):
@@ -93,7 +101,7 @@ def _unmatched(equations: list[tuple[str, set[str]]]) -> list[str]:
             if step is None:
                 break
             eq, var = step
-    return unmatched
+    return unmatched, owner
 
 
 def overdetermined(model: libsbml.Model) -> list[str]:

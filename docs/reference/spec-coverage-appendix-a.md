@@ -43,9 +43,9 @@ Counts: 2h check: 2, IR validator: 36, libsbml: 91, math pipeline: 11, n/a: 24, 
 | 10219 | 157 | Error | Incorrect number of arguments given to function invocation | IR validator | 2a/2b | call arity checked against FunctionDefinition arguments |
 | 10220 | 157 | Error | Attribute 'units' is only permitted on <cn> elements | math pipeline | 2b | sbml:units only on cn, value must be a known unit (fixes D3) |
 | 10221 | 157 | Error | Invalid value given for the 'units' attribute | math pipeline | 2b | sbml:units only on cn, value must be a known unit (fixes D3) |
-| 10223 | 157 | Error | A 'rateOf' <csymbol> must target only a single <ci> element | IR validator | 2a/2b | rateOf target must be a single ci; target not assigned |
-| 10224 | 158 | Error | The target of a 'rateOf' <csymbol> cannot be assigned | IR validator | 2a/2b | rateOf target must be a single ci; target not assigned |
-| 10225 | 158 | Error | Compartments of non-substance <species> referenced by 'rateOf' must not vary | IR validator | 2a/2b | rateOf target must be a single ci; target not assigned |
+| 10223 | 157 | Error | A 'rateOf' <csymbol> must target only a single <ci> element | IR validator | 2a/2b | rateOf target is a single ci, not set by an assignment or algebraic rule; for a concentration species neither is its compartment |
+| 10224 | 158 | Error | The target of a 'rateOf' <csymbol> cannot be assigned | IR validator | 2a/2b | rateOf target is a single ci, not set by an assignment or algebraic rule; for a concentration species neither is its compartment |
+| 10225 | 158 | Error | Compartments of non-substance <species> referenced by 'rateOf' must not vary | IR validator | 2a/2b | rateOf target is a single ci, not set by an assignment or algebraic rule; for a concentration species neither is its compartment |
 | 10301 | 158 | Error | Duplicate 'id' attribute value | IR validator | 2a | single SId namespace across all components |
 | 10302 | 158 | Error | Duplicate unit definition 'id' attribute value | IR validator | 2a | UnitSId namespace kept separate; duplicates rejected |
 | 10303 | 158 | Error | Duplicate local parameter 'id' attribute value | IR validator | 2a | local parameter ids unique within a kinetic law |

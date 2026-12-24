@@ -54,7 +54,9 @@ _set("10215", IRV, "2a/2b", "every free symbol must name a component or a csymbo
 _set("10218", MATH, "2b", "operators come from SymPy nodes with fixed arity")
 _set("10219", IRV, "2a/2b", "call arity checked against FunctionDefinition arguments")
 _set("10220 10221", MATH, "2b", "sbml:units only on cn, value must be a known unit (fixes D3)")
-_set("10223 10224 10225", IRV, "2a/2b", "rateOf target must be a single ci; target not assigned")
+_set("10223 10224 10225", IRV, "2a/2b",
+     "rateOf target is a single ci, not set by an assignment or algebraic rule; for a concentration "
+     "species neither is its compartment")
 _set("10301", IRV, "2a", "single SId namespace across all components")
 _set("10302", IRV, "2a", "UnitSId namespace kept separate; duplicates rejected")
 _set("10303", IRV, "2a", "local parameter ids unique within a kinetic law")
