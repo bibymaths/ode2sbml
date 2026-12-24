@@ -13,6 +13,9 @@ to_petab(model, outdir, observables, ...)
 
 from __future__ import annotations
 
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _version
+
 from .converters.petab_writer import write_petab
 from .converters.sbml_reader import SBMLReadError, from_sbml
 from .converters.sbml_writer import model_to_sbml_string, write_sbml
@@ -88,7 +91,13 @@ def to_petab(
     )
 
 
+try:
+    __version__ = _version("ode2sbml")
+except PackageNotFoundError:  # pragma: no cover - running from a source tree
+    __version__ = "0+unknown"
+
 __all__ = [
+    "__version__",
     # IR classes
     "ODEModel",
     "Compartment",

@@ -210,3 +210,6 @@ __marimo__/
 bundle*/
 results*/
 sbml*/
+
+# benchmark output (attached to releases, not committed)
+benchmarks/testsuite/out/
