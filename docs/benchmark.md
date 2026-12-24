@@ -152,3 +152,14 @@ Generated from each case's `-model.m` metadata (packagesPresent, package-prefixe
 | uses package(s): comp | 125 | 01124–01183, 01344–01394, 01467–01477, 01778, 01822–01823 |
 | uses package(s): fbc, fbc_v2 | 22 | 01606–01624, 01628–01630 |
 | uses package(s): fbc, fbc_v1 | 12 | 01186–01196, 01625 |
+
+## Syntactic suite
+
+Every L3V2 Core case of the syntactic suite is validated with `diagnose_sbml_doc` (all libsbml check categories). A *fail* case must report its rule (at the severity its file name gives, or every rule and severity its `.txt` lists); a *pass* case must not report its rule. For rules 10601 (overdetermined) and 20906 (algebraic loop), `validators.structure` must agree too.
+
+| | count | agree | share |
+|---|---:|---:|---:|
+| L3V2 Core cases | 1159 | 1159 | 100.0% |
+| … fail cases | 514 | 514 | 100.0% |
+| … pass cases | 645 | 645 | 100.0% |
+| structure checks (10601, 20906) | 21 | 21 | 100.0% |

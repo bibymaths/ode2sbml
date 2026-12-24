@@ -13,8 +13,11 @@ jobs:
   tests:
     uses: ./.github/workflows/ci.yml
 
+  benchmark:
+    uses: ./.github/workflows/benchmark.yml
+
   publish:
-    needs: [tests]
+    needs: [tests, benchmark]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -31,6 +34,11 @@ jobs:
           test "v${version}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != v${version}"; exit 1; }
       - name: Build sdist and wheel
         run: uv build
+      - name: Fetch benchmark results
+        uses: actions/download-artifact@v4
+        with:
+          name: benchmark
+          path: benchmark
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
       - name: Create GitHub Release
@@ -39,6 +47,9 @@ jobs:
           files: |
             dist/*.tar.gz
             dist/*.whl
+            benchmark/benchmark-results.json
+            benchmark/benchmarks/testsuite/out/results.csv
+            benchmark/benchmarks/testsuite/out/syntactic.json
           name: ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
           generate_release_notes: true

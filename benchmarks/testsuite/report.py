@@ -1,4 +1,4 @@
-"""Generate docs/benchmark.md from benchmarks/testsuite/out/results.json."""
+"""Generate docs/benchmark.md from benchmarks/testsuite/out/results.json (and syntactic.json)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,36 @@ def _pct(n: int, d: int) -> str:
     return f"{100 * n / d:.1f}%" if d else "–"
 
 
-def render(payload: dict, raw_link: str) -> str:
+def render_syntactic(payload: dict) -> list[str]:
+    rows = payload["cases"]
+    fails = [r for r in rows if r["expected"] == "fail"]
+    struct = [r for r in rows if r["structure"]]
+    bad = [r for r in rows if not r["passed"]]
+    out = [
+        "## Syntactic suite",
+        "",
+        "Every L3V2 Core case of the syntactic suite is validated with `diagnose_sbml_doc` (all libsbml "
+        "check categories). A *fail* case must report its rule (at the severity its file name gives, or "
+        "every rule and severity its `.txt` lists); a *pass* case must not report its rule. For rules "
+        "10601 (overdetermined) and 20906 (algebraic loop), `validators.structure` must agree too.",
+        "",
+        "| | count | agree | share |",
+        "|---|---:|---:|---:|",
+        f"| L3V2 Core cases | {len(rows)} | {len(rows) - len(bad)} | {_pct(len(rows) - len(bad), len(rows))} |",
+        f"| … fail cases | {len(fails)} | {sum(r['passed'] for r in fails)} | "
+        f"{_pct(sum(r['passed'] for r in fails), len(fails))} |",
+        f"| … pass cases | {len(rows) - len(fails)} | {sum(r['passed'] for r in rows if r['expected'] == 'pass')} | "
+        f"{_pct(sum(r['passed'] for r in rows if r['expected'] == 'pass'), len(rows) - len(fails))} |",
+        f"| structure checks (10601, 20906) | {len(struct)} | {sum(r['structure'] == 'agrees' for r in struct)} | "
+        f"{_pct(sum(r['structure'] == 'agrees' for r in struct), len(struct))} |",
+        "",
+    ]
+    if bad:
+        out += ["| case | reason |", "|---|---|", *[f"| {r['case']} | {r['reason']} |" for r in bad], ""]
+    return out
+
+
+def render(payload: dict, raw_link: str, syntactic: dict | None = None) -> str:
     rows = payload["cases"]
     v = payload["versions"]
     ins = [r for r in rows if r["in_scope"]]
@@ -27,6 +56,7 @@ def render(payload: dict, raw_link: str) -> str:
     passed = [r for r in ref if r["passed"]]
     failed = [r for r in ref if not r["passed"]]
     extra_ok = [r for r in ref_fail if r["passed"]]
+    eq = lambda group: sum(r.get("equivalence") == "equivalent" for r in group)  # noqa: E731
 
     out = [
         "# SBML Test Suite benchmark",
@@ -55,6 +85,15 @@ def render(payload: dict, raw_link: str) -> str:
         f"| … round trip B, Convention B (IR → `to_python` → `from_dict`) | {_n(ref, 'roundtrip_b')} | {_pct(_n(ref, 'roundtrip_b'), len(ref))} |",
         f"| … round trip B, Convention C (IR → `to_python` → `from_sympy`) | {_n(ref, 'roundtrip_c')} | {_pct(_n(ref, 'roundtrip_c'), len(ref))} |",
         f"| reference fails, round trip A passes anyway | {len(extra_ok)} of {len(ref_fail)} | |",
+        f"| reference fails: written document **structurally equivalent** to the original | "
+        f"**{eq(ref_fail)}** of {len(ref_fail)} | {_pct(eq(ref_fail), len(ref_fail))} |",
+        f"| reference passes: structurally equivalent too | {eq(ref)} of {len(ref)} | {_pct(eq(ref), len(ref))} |",
+        "",
+        "Where no simulator can check a case, the written document is compared with the original "
+        "element by element (`benchmarks/testsuite/equivalence.py`, DEC-020): every element and "
+        "attribute must match, with three allowances: the order of rules, math compared by "
+        "value (operand order, literal units, rational literals, constants folded to 15 digits), "
+        "and a number used as a boolean written as `x != 0` (§3.4.4).",
         "",
         "## Versions",
         "",
@@ -125,6 +164,8 @@ def render(payload: dict, raw_link: str) -> str:
     for reason, ids in sorted(by_reason.items(), key=lambda kv: -len(kv[1])):
         out.append(f"| {reason} | {len(ids)} | {_ranges(ids)} |")
     out.append("")
+    if syntactic is not None:
+        out += render_syntactic(syntactic)
     return "\n".join(out)
 
 
@@ -149,9 +190,13 @@ def main(argv=None) -> int:
     ap.add_argument("--results", default="benchmarks/testsuite/out/results.json")
     ap.add_argument("--out", default="docs/benchmark.md")
     ap.add_argument("--raw-link", default="benchmark-results.json")
+    ap.add_argument("--syntactic", default="benchmarks/testsuite/out/syntactic.json",
+                    help="syntactic-suite results; left out of the report when the file is missing")
     a = ap.parse_args(argv)
     payload = json.loads(Path(a.results).read_text())
-    Path(a.out).write_text(render(payload, a.raw_link))
+    syn = Path(a.syntactic)
+    syntactic = json.loads(syn.read_text()) if syn.exists() else None
+    Path(a.out).write_text(render(payload, a.raw_link, syntactic))
     print(f"wrote {a.out}")
     return 0
 

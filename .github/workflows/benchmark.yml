@@ -1,0 +1,51 @@
+name: SBML Test Suite benchmark
+
+# Standing order §6: the benchmark runs on a schedule and before every release
+# (publish.yml calls this workflow). The pytest file is the release bar; the
+# report and raw results are uploaded as an artifact.
+on:
+  schedule:
+    - cron: "17 3 * * 1"  # Mondays 03:17 UTC
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Cache the pinned test-suite archives
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ode2sbml/sbml-test-suite
+          key: sbml-test-suite-3.5.0
+      - name: Create environment
+        run: |
+          uv venv --python 3.12
+          uv pip install -e ".[dev,benchmark]"
+          uv pip list
+      - name: Release bar (semantic round trips + syntactic agreement)
+        env:
+          ODE2SBML_BENCH_OUT: benchmarks/testsuite/out
+        run: .venv/bin/python -m pytest benchmarks/testsuite -m testsuite --no-cov -v --tb=short
+      - name: Report
+        if: always()
+        run: |
+          .venv/bin/python benchmarks/testsuite/report.py --raw-link benchmark-results.json
+          cp benchmarks/testsuite/out/results.json benchmark-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark
+          path: |
+            docs/benchmark.md
+            benchmark-results.json
+            benchmarks/testsuite/out/results.csv
+            benchmarks/testsuite/out/syntactic.json

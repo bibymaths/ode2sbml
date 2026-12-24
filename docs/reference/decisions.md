@@ -190,3 +190,26 @@ adds the per-event check, with these readings:
   `algebraic_loops` with 20906 (no case reports either; no case is overdetermined at an event).
 
 *Standing order §11 (interpretation that does not change simulation results).*
+
+**DEC-020 — 2026-12-24 — Structural equivalence for test-suite cases no simulator runs.**
+libroadrunner raises a RuntimeError on 48 in-scope semantic cases, all tagged `CSymbolDelay`, so the
+benchmark cannot check them numerically. For those, and as a second check
+on every other case, `benchmarks/testsuite/equivalence.py` compares the written document with the
+original. Both are re-serialised by libsbml, then every element and attribute must match, with these
+allowances, each of which leaves the model's meaning unchanged:
+- the order of `listOfRules` children (L3 gives rule order no meaning; algebraic rules keep their
+  relative order);
+- `<math>` compared by value. SymPy rebuilds both sides with evaluation on, so operand order, `sbml:units`
+  on literals (DEC-006), `<cn type="rational">` against decimals, and constant float arithmetic folded by
+  the writer (`2/3` → `0.666666666666667`) are the same. Floats are compared at 14 significant digits
+  (libsbml writes 15, DEC-017), or to 1e-13 relative when a value sits on a rounding boundary;
+- a number used in a boolean context is the comparison §3.4.4 (p. 24) defines, `x != 0`, so `and(x)`
+  equals `and(x != 0)`. `lambda` bodies are read alone, as `from_sbml` reads them, because SymPy folds
+  `Lambda(x, And(x))` to `x`.
+
+Everything else, including symbol names, lambda argument order and attribute values, must match exactly.
+`tests/test_benchmark_equivalence.py` checks each allowance and nine kinds of change the comparison must
+catch. Result: all 1533 in-scope cases are equivalent (48 of 48 that no simulator runs, 1485 of 1485
+that it does).
+
+*Standing order §11 (interpretation that does not change simulation results).*

@@ -36,12 +36,21 @@ import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+import equivalence  # noqa: E402
+
 SUITE_VERSION = "3.5.0"
 ARCHIVES = {
     "semantic": (
         f"https://github.com/sbmlteam/sbml-test-suite/releases/download/{SUITE_VERSION}/"
         f"semantic_tests_v{SUITE_VERSION}.zip",
         "523bed258b384f761da211c233c5b4a7f28cd6cc2197ff709c6e253a6eacea77",
+    ),
+    # SHA-256 matches the digest GitHub publishes for the release asset.
+    "syntactic": (
+        f"https://github.com/sbmlteam/sbml-test-suite/releases/download/{SUITE_VERSION}/"
+        f"syntactic_tests_v{SUITE_VERSION}.zip",
+        "bd3f96cbcf775de53e772c66d02fb010bb4124828e59c5b115ccd0f485d9fce0",
     ),
 }
 CASE_TIMEOUT_S = 120
@@ -68,7 +77,7 @@ def fetch(kind: str = "semantic") -> Path:
     target = root / kind
     marker = target / ".complete"
     if marker.exists():
-        return target / "semantic" if kind == "semantic" else target
+        return target / kind
     root.mkdir(parents=True, exist_ok=True)
     archive = root / Path(url).name
     if not archive.exists():
@@ -85,7 +94,7 @@ def fetch(kind: str = "semantic") -> Path:
     with zipfile.ZipFile(archive) as z:
         z.extractall(target)  # zipfile drops absolute paths and '..' components
     marker.touch()
-    return target / "semantic" if kind == "semantic" else target
+    return target / kind  # both archives unpack into a directory named after their kind
 
 
 # ---------------------------------------------------------------------------
@@ -225,6 +234,7 @@ class Row:
     roundtrip_a: str = "not run"
     roundtrip_b: str = "not run"  # IR -> Convention B source -> from_dict -> SBML
     roundtrip_c: str = "not run"  # IR -> Convention C source -> from_sympy -> SBML
+    equivalence: str = "not run"  # written document vs original (equivalence.py)
     max_abs_err: float | None = None
     max_rel_err: float | None = None
     passed: bool = False
@@ -278,6 +288,12 @@ def run_case(case_dir: Path) -> Row:
         row.reason = f"{row.stage}: {type(exc).__name__}: {str(exc).splitlines()[0][:300]}"
         row.seconds = time.time() - t0
         return row
+    row.stage = "equivalence"
+    try:
+        diffs = equivalence.equivalent(original, xml)
+        row.equivalence = "equivalent" if not diffs else f"differs: {diffs[0][:300]}"
+    except Exception as exc:
+        row.equivalence = f"error: {type(exc).__name__}: {str(exc).splitlines()[0][:200]}"
     row.stage = "validate"
     row.sbml_errors = _errors(xml)
     row.original_errors = _errors(original)
