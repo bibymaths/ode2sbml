@@ -140,7 +140,7 @@ the attributes of the IR class named in the table.
 | `function_definitions` | `{id: {"arguments": [...], "formula": …}}` | `FunctionDefinition` |
 | `unit_definitions` | `{id: [unit, …]}` or `{id: {"units": [...], "name": …}}` | `UnitDefinition`. A unit is `{"kind", "exponent", "scale", "multiplier"}` |
 | `reactions` | `{id: {…}}` | `Reaction`: `reactants`/`products` as `{species: stoichiometry}` or a list of `SpeciesReference` dicts; `modifiers` as a list of ids; `kinetic_law` as a formula or `{"formula": …, "local_parameters": {id: value}}`; `reversible`, `compartment` |
-| `constraints` | `[formula, …]` or `[{"formula": …, "message": …}]` | `Constraint` |
+| `constraints` | `[formula, …]` or `[{"formula": …, "message": …}]` | `Constraint`. ode2sbml writes constraints but never evaluates them; what a simulator does when one becomes false is up to the simulator (spec §4.10.3 p. 67) |
 | `events` | list | `Event`: `trigger` (formula or `{"formula", "persistent", "initial_value"}`; `persistent`/`initial_value` may also sit at the top level), `assignments` (`{variable: formula}`), `delay` (formula or number; `0` means none), `priority`, `use_values_from_trigger_time`, `id` |
 
 Every attribute dict may also carry the SBase fields `name`, `metaid`, `sbo_term`,
@@ -193,3 +193,25 @@ are errors (DEC-010). `ODEModel` checks the model-level rules decidable from the
 - calls to FunctionDefinitions and recursion.
 
 Errors name the Appendix A rule ids.
+
+## Modelling notes from the spec
+
+ode2sbml writes what you declare; these points from the spec decide what that means.
+
+- **Annotations (spec §8.1.4 p. 147).** Put each MIRIAM annotation on the element it describes,
+  and use identifiers.org URIs, for example
+  `{"qualifier": "BQB_IS", "resources": ["https://identifiers.org/CHEBI:17234"]}`.
+- **Implicit compartment (spec §8.2.2 p. 150).** When you declare no compartment, the parsers
+  create `cell` (size 1) and give it `SBO:0000410` (implicit compartment). A compartment you
+  declare gets no SBO term unless you give one.
+- **Kinetic laws (spec §8.2.4 p. 153).** A kinetic law is a rate of *extent* per time
+  (substance per time), not a concentration change. With species in concentration form, multiply
+  by the compartment size, for example `"k*S*cell"` for a first-order reaction in `cell`. Rate
+  rules (`odes`) are different: they give the rate of the variable itself.
+- **Event order (spec §8.2.5 p. 153).** Events that fire at the same time without a `priority`
+  run in an order the spec leaves undefined, and simulators differ. Give priorities when the
+  order matters.
+- **Variable stoichiometry (spec Appendix C p. 178).** When a species reference's
+  stoichiometry is changed by a rule or event (`constant=False`), unit consistency of the species
+  equation is your responsibility. ode2sbml keeps the stoichiometry math as written; libsbml's
+  unit checks (rules 10513 and 10514) still report what they can.

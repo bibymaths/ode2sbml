@@ -31,10 +31,12 @@ from .model import (
     _sympy_to_text,
 )
 
+#: SBO term for a compartment the parser creates (spec §8.2.2 p. 150: "implicit compartment").
+IMPLICIT_COMPARTMENT_SBO = "SBO:0000410"
+
 # ---------------------------------------------------------------------------
 # Convention A: scipy-style function
 # ---------------------------------------------------------------------------
-
 
 class _ODEFunctionVisitor(ast.NodeVisitor):
     """
@@ -170,7 +172,8 @@ def from_function(
         formula = _simplify_formula(expr, state_vars, param_names)
         assignment_rules.append(AssignmentRule(variable=name, formula=formula))
 
-    comp = Compartment(id=compartment, size=compartment_size)
+    # spec §8.2.2 p. 150: a compartment created for the user is the implicit compartment
+    comp = Compartment(id=compartment, size=compartment_size, sbo_term=IMPLICIT_COMPARTMENT_SBO)
     species_list = [
         Species(
             id=sv,
@@ -276,7 +279,11 @@ def _build_model(spec: dict[str, Any], defaults: dict[str, Any]) -> ODEModel:
             UserWarning,
             stacklevel=3,
         )
-    comps = _keyed(spec.get("compartments", {"cell": 1.0}), "id", "size")
+    # spec §8.2.2 p. 150: the compartment created when none is given is the implicit one
+    comps = _keyed(
+        spec.get("compartments", {"cell": {"size": 1.0, "sbo_term": IMPLICIT_COMPARTMENT_SBO}}),
+        "id", "size",
+    )
     default_comp = comps[0]["id"] if comps and isinstance(comps[0], dict) else "cell"
 
     species_raw: dict[str, Any] = dict(spec.get("species", spec.get("initial_conditions", {})) or {})
@@ -442,7 +449,8 @@ def from_sympy(
         species_spec[str(sid)] = spec
 
     spec: dict[str, Any] = {
-        "compartments": compartments or {compartment: compartment_size},
+        "compartments": compartments
+        or {compartment: {"size": compartment_size, "sbo_term": IMPLICIT_COMPARTMENT_SBO}},
         "species": species_spec,
         "parameters": {
             str(sym): {"value": float(val), "units": parameter_units.get(str(sym), "dimensionless")}

@@ -20,13 +20,14 @@ import libsbml
 import pytest
 import sympy as sp
 
-from ode2sbml import from_sbml
+from ode2sbml import from_dict, from_sbml
 from ode2sbml.converters.sbml_writer import model_to_sbml_string
 from ode2sbml.model import (
     AlgebraicRule,
     AssignmentRule,
     Compartment,
     Constraint,
+    Creator,
     CVTerm,
     Delay,
     Event,
@@ -35,6 +36,7 @@ from ode2sbml.model import (
     InitialAssignment,
     KineticLaw,
     LocalParameter,
+    ModelHistory,
     ModifierSpeciesReference,
     ODEModel,
     Parameter,
@@ -799,3 +801,1255 @@ def test_s3_4_13_no_implicit_unit_conversion():
     m = _model(unit_definitions=[ud], parameters=[Parameter(id="k", value=7.0, units="mM")])
     sm, back, _ = write_read(m)
     assert sm.getParameter("k").getValue() == 7.0 and back.parameters[0].value == 7.0
+
+
+# ---------------------------------------------------------------------------
+# §4.1 SBML container (pp. 34-35)
+# ---------------------------------------------------------------------------
+
+L3V2_NS = 'xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"'
+
+
+def test_s4_1_level_version_namespace():
+    """§4.1 (p. 34): the sbml element has the L3V2 core namespace, level=3, version=2."""
+    _, _, xml = write_read(_model())
+    assert 'xmlns="http://www.sbml.org/sbml/level3/version2/core"' in xml
+    assert 'level="3"' in xml and 'version="2"' in xml
+
+
+def test_s4_1_2_one_optional_model():
+    """§4.1.2 (p. 34): exactly zero or one model; the writer always writes one, the reader
+    refuses a document without one (there is nothing to convert)."""
+    _, _, xml = write_read(_model())
+    assert xml.count("<model ") == 1
+    from ode2sbml import SBMLReadError
+
+    with pytest.raises(SBMLReadError):
+        from_sbml(f'<?xml version="1.0" encoding="UTF-8"?><sbml {L3V2_NS}/>')
+
+
+def test_s4_1_3_package_documents_refused():
+    """§4.1.3 (p. 35): ode2sbml is core only; a document declaring a package is refused with a
+    message naming the package."""
+    from ode2sbml import SBMLReadError
+
+    xml = (f'<?xml version="1.0" encoding="UTF-8"?><sbml {L3V2_NS} '
+           'xmlns:fbc="http://www.sbml.org/sbml/level3/version1/fbc/version2" fbc:required="false">'
+           '<model id="m"/></sbml>')
+    with pytest.raises(SBMLReadError, match="fbc"):
+        from_sbml(xml)
+    _, _, out = write_read(_model())
+    assert "required=" not in out
+
+
+def test_s4_1_container_sbase_content_is_reported():
+    """§4.1 / §3.2 (p. 34): SBase content on the sbml element itself has no IR home; the
+    reader drops it and says so in the report (DEC-005)."""
+    xml = (f'<?xml version="1.0" encoding="UTF-8"?><sbml {L3V2_NS} metaid="doc" sboTerm="SBO:0000004">'
+           '<notes><body xmlns="http://www.w3.org/1999/xhtml"><p>doc notes</p></body></notes>'
+           '<model id="m"/></sbml>')
+    with pytest.warns(UserWarning):
+        ir, report = from_sbml(xml, return_report=True)
+    assert any("sbml" in m.lower() for m in report.messages)
+
+
+def test_s4_1_lower_levels_are_upconverted_with_report():
+    """§4.1 (p. 34): L2 input is converted to L3V2 by libsbml; the report says so."""
+    xml = ('<?xml version="1.0" encoding="UTF-8"?><sbml xmlns="http://www.sbml.org/sbml/level2/version4" '
+           'level="2" version="4"><model id="m"><listOfCompartments><compartment id="c" size="1"/>'
+           '</listOfCompartments><listOfSpecies><species id="S" compartment="c" initialAmount="2"/>'
+           '</listOfSpecies></model></sbml>')
+    ir, report = from_sbml(xml, return_report=True)
+    assert report.converted and (report.source_level, report.source_version) == (2, 4)
+    assert ir.species[0].initial_amount == 2.0
+    write_read(ir)
+
+
+# ---------------------------------------------------------------------------
+# §4.2 Model (pp. 36-40)
+# ---------------------------------------------------------------------------
+
+
+def test_s4_2_model_id_optional():
+    """§4.2 (p. 36): Model.id is an optional SId."""
+    sm, back, _ = write_read(_model(id=None))
+    assert not sm.isSetId() and back.id is None
+    sm, back, _ = write_read(_model(id="my_model"))
+    assert sm.getId() == "my_model"
+    with pytest.raises(ValueError):
+        _model(id="1model")
+
+
+def test_s4_2_model_name():
+    """§4.2 (p. 36): Model.name is optional free text."""
+    sm, back, _ = write_read(_model(name="A model"))
+    assert sm.getName() == "A model" and back.name == "A model"
+
+
+def test_s4_2_1_model_sbo_term():
+    """§4.2.1 (p. 38): Model.sboTerm (SBO:0000004 modelling framework branch, or 231)."""
+    sm, back, _ = write_read(_model(sbo_term="SBO:0000062"))
+    assert sm.getSBOTermID() == "SBO:0000062" and back.sbo_term == "SBO:0000062"
+
+
+@pytest.mark.parametrize("attr, value, getter", [
+    ("substance_units", "item", "getSubstanceUnits"), ("time_units", "second", "getTimeUnits"),
+    ("volume_units", "litre", "getVolumeUnits"), ("area_units", "metre_sq", "getAreaUnits"),
+    ("length_units", "metre", "getLengthUnits"), ("extent_units", "item", "getExtentUnits"),
+])
+def test_s4_2_2_to_4_2_5_model_unit_attributes(attr, value, getter):
+    """§4.2.2-§4.2.5 (pp. 38-39): substanceUnits, timeUnits, volumeUnits, areaUnits,
+    lengthUnits and extentUnits are written as given, or left unset, and read back."""
+    uds = [UnitDefinition(id="metre_sq", units=[Unit(kind="metre", exponent=2)])]
+    sm, back, _ = write_read(_model(unit_definitions=uds, **{attr: value}))
+    assert getattr(sm, getter)() == value and getattr(back, attr) == value
+    sm, back, _ = write_read(_model(species=[], **{attr: None}))
+    assert getattr(sm, getter)() == "" and getattr(back, attr) is None
+
+
+def test_s4_2_6_model_conversion_factor():
+    """§4.2.6 (p. 39): Model.conversionFactor names a constant parameter (rules 20216, 20705)."""
+    m = _model(conversion_factor="cf", parameters=[Parameter(id="k", value=0.5), Parameter(id="cf", value=2.0)])
+    sm, back, _ = write_read(m)
+    assert sm.getConversionFactor() == "cf" and back.conversion_factor == "cf"
+    with pytest.raises(ValueError, match="20216"):
+        _model(conversion_factor="nope")
+    with pytest.raises(ValueError, match="20705"):
+        _model(conversion_factor="cf", parameters=[Parameter(id="cf", value=2.0, constant=False)],
+               rate_rules=[RateRule(variable="cf", formula="0")])
+
+
+def test_s4_2_7_empty_model_and_lists():
+    """§4.2.7 (p. 39): every ListOf is optional; an empty model is valid and empty lists are not
+    written."""
+    sm, back, xml = write_read(ODEModel(id="empty"))
+    assert "<listOf" not in xml
+    assert back.compartments == [] and back.species == []
+
+
+def test_s6_6_model_history():
+    """§6.6 (p. 105): ModelHistory with creators (vCard4), created and modified dates (W3CDTF)
+    needs a metaid and round-trips."""
+    h = ModelHistory(creators=[Creator(family_name="Doe", given_name="Jo", email="jo@example.org",
+                                       organisation="Lab")],
+                     created="2026-01-02T03:04:05Z", modified=["2026-02-03T04:05:06Z"])
+    sm, back, xml = write_read(_model(history=h))
+    assert sm.isSetModelHistory() and sm.isSetMetaId()
+    assert "vCard4" in xml or "vcard" in xml.lower()
+    assert back.history.creators[0].family_name == "Doe"
+    assert back.history.created == "2026-01-02T03:04:05Z"
+    assert back.history.modified == ["2026-02-03T04:05:06Z"]
+
+
+# ---------------------------------------------------------------------------
+# §4.3 FunctionDefinition (pp. 40-42)
+# ---------------------------------------------------------------------------
+
+
+def _fd_model(*fds, formula="f(2, 3)") -> ODEModel:
+    return _model(function_definitions=list(fds), parameters=[Parameter(id="q", constant=True)],
+                  initial_assignments=[InitialAssignment(symbol="q", formula=formula)])
+
+
+def test_s4_3_1_function_definition_id():
+    """§4.3.1 (p. 40): FunctionDefinition.id is a required SId in the model namespace."""
+    sm, back, _ = write_read(_fd_model(FunctionDefinition(id="f", arguments=["a", "b"], formula="a + b")))
+    assert sm.getFunctionDefinition("f") is not None and back.function_definitions[0].id == "f"
+    with pytest.raises(ValueError):
+        FunctionDefinition(id="2f", arguments=[], formula="1")
+
+
+def test_s4_3_2_lambda_with_bvars_and_body():
+    """§4.3.2 (p. 40): math is one lambda with 0..n bvars and a body; the call evaluates the
+    body with the arguments bound."""
+    sm, back, _ = write_read(_fd_model(FunctionDefinition(id="f", arguments=["a", "b"], formula="a*b - 1"),
+                                       FunctionDefinition(id="g", arguments=[], formula="4")))
+    fd = sm.getFunctionDefinition("f")
+    assert fd.getNumArguments() == 2 and fd.getArgument(0).getName() == "a"
+    assert sm.getFunctionDefinition("g").getNumArguments() == 0
+    assert back.function_definitions[1].formula == "4"
+
+
+@pytest.mark.parametrize("body", ["a*k", "a*t", "avogadro*a", "delay(a, 1)", "rateOf(a)"])
+def test_s4_3_2_body_only_its_arguments(body):
+    """§4.3.2 (p. 40): the body may use only its bvars and other function definitions: no model
+    ids and no csymbols time, avogadro, delay, rateOf (rules 20304, 20305)."""
+    with pytest.raises(ValueError):
+        _fd_model(FunctionDefinition(id="f", arguments=["a"], formula=body), formula="f(1)")
+
+
+def test_s4_3_2_body_may_call_other_functions():
+    """§4.3.2 (p. 40): a body may call earlier function definitions."""
+    sm, back, _ = write_read(_fd_model(FunctionDefinition(id="g", arguments=["x"], formula="2*x"),
+                                       FunctionDefinition(id="f", arguments=["a", "b"], formula="g(a) + b")))
+    assert back.function_definitions[1].formula.replace(" ", "") in ("g(a)+b", "b+g(a)")
+
+
+@pytest.mark.parametrize("fds", [
+    [FunctionDefinition(id="f", arguments=["a"], formula="f(a)")],
+    [FunctionDefinition(id="f", arguments=["a"], formula="g(a)"),
+     FunctionDefinition(id="g", arguments=["a"], formula="f(a)")],
+])
+def test_s4_3_2_no_recursion(fds):
+    """§4.3.2 (p. 41): no direct or indirect recursion (rule 20303)."""
+    with pytest.raises(ValueError, match="20303"):
+        _fd_model(*fds, formula="f(1)")
+
+
+def test_s4_3_3_function_definition_sbo_term():
+    """§4.3.3 (p. 41): FunctionDefinition.sboTerm (SBO:0000064 branch)."""
+    sm, back, _ = write_read(_fd_model(FunctionDefinition(id="f", arguments=["a", "b"], formula="a",
+                                                          sbo_term="SBO:0000064")))
+    assert sm.getFunctionDefinition("f").getSBOTermID() == "SBO:0000064"
+    assert back.function_definitions[0].sbo_term == "SBO:0000064"
+
+
+def test_s4_3_4_call_arity_must_match():
+    """§4.3.4 (p. 41): a call passes as many arguments as the lambda has bvars (rule 10214)."""
+    with pytest.raises(ValueError):
+        _fd_model(FunctionDefinition(id="f", arguments=["a", "b"], formula="a + b"), formula="f(1)")
+
+
+# ---------------------------------------------------------------------------
+# §4.4 UnitDefinition and Unit (pp. 42-46)
+# ---------------------------------------------------------------------------
+
+
+def test_s4_4_1_unit_definition_id():
+    """§4.4.1 (p. 42): UnitDefinition.id is a required UnitSId, not a base unit (20401)."""
+    ud = UnitDefinition(id="mmol_per_l", name="mM", units=[Unit(kind="mole", scale=-3),
+                                                         Unit(kind="litre", exponent=-1)])
+    sm, back, _ = write_read(_model(unit_definitions=[ud], parameters=[Parameter(id="k", value=1, units="mmol_per_l")]))
+    assert sm.getUnitDefinition("mmol_per_l").getName() == "mM"
+    assert back.unit_definitions[0].id == "mmol_per_l"
+
+
+def test_s4_4_1_empty_unit_definition():
+    """§4.4.1 (p. 43): a UnitDefinition with no units is allowed in L3V2 (an undefined unit)."""
+    sm, back, _ = write_read(_model(unit_definitions=[UnitDefinition(id="arbitrary")],
+                                    parameters=[Parameter(id="k", value=1, units="arbitrary")]))
+    assert sm.getUnitDefinition("arbitrary").getNumUnits() == 0
+    assert back.unit_definitions[0].units == []
+
+
+@pytest.mark.parametrize("kind", ["ampere", "avogadro", "becquerel", "candela", "coulomb", "dimensionless",
+                                  "farad", "gram", "gray", "henry", "hertz", "item", "joule", "katal",
+                                  "kelvin", "kilogram", "litre", "lumen", "lux", "metre", "mole", "newton",
+                                  "ohm", "pascal", "radian", "second", "siemens", "sievert", "steradian",
+                                  "tesla", "volt", "watt", "weber"])
+def test_s4_4_2_unit_kind_table_2(kind):
+    """§4.4.2 Table 2 (p. 44): every base unit kind, including avogadro, dimensionless and item."""
+    ud = UnitDefinition(id="u", units=[Unit(kind=kind)])
+    sm, back, _ = write_read(_model(unit_definitions=[ud], parameters=[Parameter(id="k", value=1, units="u")]))
+    assert libsbml.UnitKind_toString(sm.getUnitDefinition("u").getUnit(0).getKind()) == kind
+    assert back.unit_definitions[0].units[0].kind == kind
+
+
+def test_s4_4_2_unit_kind_must_be_a_base_unit():
+    """§4.4.2 (p. 43): Unit.kind must be a Table 2 base unit (rule 20421)."""
+    with pytest.raises(ValueError):
+        Unit(kind="furlong")
+
+
+def test_s4_4_2_exponent_scale_multiplier():
+    """§4.4.2 (p. 44): exponent (double), scale (int) and multiplier (double) are all required
+    in L3 and are written explicitly."""
+    ud = UnitDefinition(id="u", units=[Unit(kind="metre", exponent=1.5, scale=-2, multiplier=2.54)])
+    sm, back, xml = write_read(_model(unit_definitions=[ud], parameters=[Parameter(id="k", value=1, units="u")]))
+    u = sm.getUnitDefinition("u").getUnit(0)
+    assert (u.getExponentAsDouble(), u.getScale(), u.getMultiplier()) == (1.5, -2, 2.54)
+    assert back.unit_definitions[0].units[0] == ud.units[0]
+    plain = UnitDefinition(id="v", units=[Unit(kind="second")])
+    _, _, xml = write_read(_model(unit_definitions=[plain], parameters=[Parameter(id="k", value=1, units="v")]))
+    assert 'exponent="1"' in xml and 'scale="0"' in xml and 'multiplier="1"' in xml
+
+
+def test_s4_4_3_unit_semantics_checked_by_unit_consistency():
+    """§4.4.3 (p. 44): a unit is (multiplier · 10^scale · kind)^exponent. A rate in mmol/s
+    for a species in mmol is unit-consistent (no 105xx); a rate in metre/s is not. (libsbml
+    compares kinds and exponents, not scales, so a wrong scale alone is not reported.)"""
+    uds = [UnitDefinition(id="mmol", units=[Unit(kind="mole", scale=-3)]),
+           UnitDefinition(id="mmol_per_s", units=[Unit(kind="mole", scale=-3), Unit(kind="second", exponent=-1)]),
+           UnitDefinition(id="mol_per_s", units=[Unit(kind="mole"), Unit(kind="second", exponent=-1)])]
+    good = _model(unit_definitions=uds, substance_units="mmol", extent_units="mmol",
+                  species=[Species(id="S", compartment="c", initial_amount=1.0, units="mmol")],
+                  parameters=[Parameter(id="v", value=1.0, units="mmol_per_s")],
+                  rate_rules=[RateRule(variable="S", formula="-v")])
+    sm, _, _ = write_read(good)
+    assert not [i for i in rule_ids(sm.getSBMLDocument()) if 10500 <= i < 10600]
+    uds_bad = uds + [UnitDefinition(id="m_per_s", units=[Unit(kind="metre"), Unit(kind="second", exponent=-1)])]
+    bad = _model(unit_definitions=uds_bad, substance_units="mmol", extent_units="mmol",
+                 species=[Species(id="S", compartment="c", initial_amount=1.0, units="mmol")],
+                 parameters=[Parameter(id="v", value=1.0, units="m_per_s")],
+                 rate_rules=[RateRule(variable="S", formula="-v")])
+    doc = libsbml.readSBMLFromString(model_to_sbml_string(bad))
+    assert [i for i in rule_ids(doc) if 10500 <= i < 10600]
+
+
+def test_s4_4_4_only_used_units_are_written():
+    """§4.4.4 (p. 45): the writer declares the unit definitions the model uses (user-defined or
+    legacy 0.1 names), not a fixed table."""
+    _, _, xml = write_read(_model())
+    assert "<listOfUnitDefinitions>" not in xml
+    m = _model(parameters=[Parameter(id="k", value=1, units="per_second")])
+    sm, _, xml = write_read(m)
+    assert sm.getNumUnitDefinitions() == 1 and sm.getUnitDefinition("per_second") is not None
+
+
+def test_s4_4_legacy_unit_names_still_resolve():
+    """§4.4 (p. 42), 0.1 compatibility: substance, volume, time, concentration, rate,
+    per_second and per_mole_per_second keep resolving, and are declared only when used."""
+    from ode2sbml.model import LEGACY_UNITS
+
+    for name in LEGACY_UNITS:
+        sm, _, _ = write_read(_model(parameters=[Parameter(id="k", value=1, units=name)]))
+        assert sm.getUnitDefinition(name) is not None and sm.getNumUnitDefinitions() == 1
+
+
+# ---------------------------------------------------------------------------
+# §4.5 Compartment (pp. 46-49)
+# ---------------------------------------------------------------------------
+
+
+def test_s4_5_1_compartment_id():
+    """§4.5.1 (p. 46): Compartment.id is a required SId."""
+    sm, back, _ = write_read(_model(compartments=[Compartment(id="cyto", size=2.0)], species=[]))
+    assert sm.getCompartment("cyto").getSize() == 2.0 and back.compartments[0].id == "cyto"
+    with pytest.raises(ValueError):
+        Compartment(id="a b")
+
+
+@pytest.mark.parametrize("dims", [0.0, 1.0, 2.0, 3.0, 2.5, None])
+def test_s4_5_2_spatial_dimensions(dims):
+    """§4.5.2 (p. 47): spatialDimensions is any double (0, 1, 2, 3, non-integer) or unset."""
+    c = Compartment(id="c", spatial_dimensions=dims, size=1.0 if dims != 0 else None, units=None)
+    sm, back, _ = write_read(_model(compartments=[c], species=[]))
+    comp = sm.getCompartment("c")
+    assert comp.isSetSpatialDimensions() == (dims is not None)
+    if dims is not None:
+        assert comp.getSpatialDimensionsAsDouble() == dims
+    assert back.compartments[0].spatial_dimensions == dims
+
+
+def test_s4_5_3_size_optional():
+    """§4.5.3 (p. 47): size is optional with no default; unset stays unset."""
+    sm, back, _ = write_read(_model(compartments=[Compartment(id="c", size=None)], species=[]))
+    assert not sm.getCompartment("c").isSetSize() and back.compartments[0].size is None
+    sm, back, _ = write_read(_model(compartments=[Compartment(id="c", size=0.25)], species=[]))
+    assert sm.getCompartment("c").getSize() == 0.25
+
+
+@pytest.mark.parametrize("dims, model_attr, unit", [(3.0, "volume_units", "litre"), (2.0, "area_units", "metre_sq"),
+                                                   (1.0, "length_units", "metre")])
+def test_s4_5_4_compartment_units(dims, model_attr, unit):
+    """§4.5.4 (p. 48): units are written as given; when unset they default to the model's
+    volume/area/length units by dimension, so an unset value is kept unset."""
+    uds = [UnitDefinition(id="metre_sq", units=[Unit(kind="metre", exponent=2)])]
+    c = Compartment(id="c", spatial_dimensions=dims, size=1.0, units=unit)
+    sm, back, _ = write_read(_model(compartments=[c], species=[], unit_definitions=uds))
+    assert sm.getCompartment("c").getUnits() == unit and back.compartments[0].units == unit
+    c2 = Compartment(id="c", spatial_dimensions=dims, size=1.0, units=None)
+    sm, back, _ = write_read(_model(compartments=[c2], species=[], unit_definitions=uds, **{model_attr: unit}))
+    assert not sm.getCompartment("c").isSetUnits() and back.compartments[0].units is None
+    derived = libsbml.UnitDefinition.printUnits(sm.getCompartment("c").getDerivedUnitDefinition())
+    assert "metre" in derived or "litre" in derived
+
+
+def test_s4_5_5_compartment_constant():
+    """§4.5.5 (p. 48): constant is required; a non-constant compartment may change by a rule."""
+    m = _model(compartments=[Compartment(id="c", size=1.0, constant=False)],
+               rate_rules=[RateRule(variable="c", formula="0.1")])
+    sm, back, _ = write_read(m)
+    assert not sm.getCompartment("c").getConstant() and back.compartments[0].constant is False
+
+
+def test_s4_5_6_compartment_sbo_term():
+    """§4.5.6 (p. 49): Compartment.sboTerm (SBO:0000236 branch; SBO:0000410 implicit compartment)."""
+    sm, back, _ = write_read(_model(compartments=[Compartment(id="c", size=1, sbo_term="SBO:0000410")]))
+    assert sm.getCompartment("c").getSBOTermID() == "SBO:0000410"
+
+
+# ---------------------------------------------------------------------------
+# §4.6 Species (pp. 49-53)
+# ---------------------------------------------------------------------------
+
+
+def test_s4_6_1_species_id():
+    """§4.6.1 (p. 49): Species.id is a required SId."""
+    sm, back, _ = write_read(_model(species=[Species(id="ATP", compartment="c", initial_amount=1)]))
+    assert sm.getSpecies("ATP") is not None and back.species[0].id == "ATP"
+    with pytest.raises(ValueError):
+        Species(id="", compartment="c")
+
+
+def test_s4_6_2_species_sbo_term():
+    """§4.6.2 (p. 49): Species.sboTerm (SBO:0000236 branch)."""
+    sm, back, _ = write_read(_model(species=[Species(id="S", compartment="c", initial_amount=1,
+                                                     sbo_term="SBO:0000247")]))
+    assert sm.getSpecies("S").getSBOTermID() == "SBO:0000247" and back.species[0].sbo_term == "SBO:0000247"
+
+
+def test_s4_6_3_species_compartment():
+    """§4.6.3 (p. 50): Species.compartment is a required reference to a compartment (20601)."""
+    m = _model(compartments=[Compartment(id="a", size=1), Compartment(id="b", size=2)],
+               species=[Species(id="S", compartment="b", initial_amount=1)])
+    sm, back, _ = write_read(m)
+    assert sm.getSpecies("S").getCompartment() == "b" and back.species[0].compartment == "b"
+    with pytest.raises(ValueError, match="20601"):
+        _model(species=[Species(id="S", compartment="zz", initial_amount=1)])
+
+
+def test_s4_6_4_initial_amount_or_concentration():
+    """§4.6.4 (p. 50): initialAmount and initialConcentration are exclusive (rule 20609); either
+    may be unset (then an initial assignment or rule gives the value)."""
+    m = _model(species=[Species(id="A", compartment="c", initial_amount=2.0),
+                        Species(id="B", compartment="c", initial_concentration=0.5, has_only_substance_units=False),
+                        Species(id="C", compartment="c")],
+               initial_assignments=[InitialAssignment(symbol="C", formula="3")])
+    sm, back, _ = write_read(m)
+    a, b, c = (sm.getSpecies(x) for x in "ABC")
+    assert a.getInitialAmount() == 2.0 and not a.isSetInitialConcentration()
+    assert b.getInitialConcentration() == 0.5 and not b.isSetInitialAmount()
+    assert not c.isSetInitialAmount() and not c.isSetInitialConcentration()
+    assert (back.species[1].initial_concentration, back.species[1].initial_amount) == (0.5, None)
+    with pytest.raises(ValueError, match="20609"):
+        Species(id="S", compartment="c", initial_amount=1, initial_concentration=1)
+
+
+def test_s4_6_4_substance_units():
+    """§4.6.4 (p. 50): substanceUnits is written as given (default: model substanceUnits when
+    unset); `mole` is no longer remapped."""
+    m = _model(species=[Species(id="A", compartment="c", initial_amount=1, units="item"),
+                        Species(id="B", compartment="c", initial_amount=1, units="mole"),
+                        Species(id="C", compartment="c", initial_amount=1, units=None)])
+    sm, back, _ = write_read(m)
+    assert [sm.getSpecies(x).getSubstanceUnits() for x in "ABC"] == ["item", "mole", ""]
+    assert [s.units for s in back.species] == ["item", "mole", None]
+
+
+def test_s4_6_5_has_only_substance_units():
+    """§4.6.5 (p. 51): hasOnlySubstanceUnits decides whether the species id means an amount
+    (true) or a concentration (false); both are written and read back."""
+    m = _model(species=[Species(id="A", compartment="c", initial_amount=1, has_only_substance_units=True),
+                        Species(id="B", compartment="c", initial_amount=1, has_only_substance_units=False)])
+    sm, back, _ = write_read(m)
+    assert sm.getSpecies("A").getHasOnlySubstanceUnits() and not sm.getSpecies("B").getHasOnlySubstanceUnits()
+    assert [s.has_only_substance_units for s in back.species] == [True, False]
+
+
+def test_s4_6_5_concentration_species_from_dict():
+    """§4.6.5 (p. 51): the dict parser declares a species in concentration form."""
+    ir = from_dict({"species": {"S": {"initial_concentration": 2.0, "has_only_substance_units": False}},
+                    "odes": {"S": "-k*S"}, "parameters": {"k": 0.1}})
+    sm, back, _ = write_read(ir)
+    s = sm.getSpecies("S")
+    assert s.getInitialConcentration() == 2.0 and not s.getHasOnlySubstanceUnits()
+
+
+@pytest.mark.parametrize("bc, const", [(False, False), (True, False), (False, True), (True, True)])
+def test_s4_6_6_boundary_condition_and_constant(bc, const):
+    """§4.6.6 (p. 51): boundaryCondition and constant are required booleans; all four
+    combinations are written and read back."""
+    s = Species(id="S", compartment="c", initial_amount=1, boundary_condition=bc, constant=const)
+    sm, back, _ = write_read(_model(species=[s]))
+    assert (sm.getSpecies("S").getBoundaryCondition(), sm.getSpecies("S").getConstant()) == (bc, const)
+    assert (back.species[0].boundary_condition, back.species[0].constant) == (bc, const)
+
+
+def _rx(species="S"):
+    return Reaction(id="r", reactants=[SpeciesReference(species=species, stoichiometry=1)],
+                    kinetic_law=KineticLaw(formula="k*S"))
+
+
+@pytest.mark.parametrize("bc, const, rule, reaction, error", [
+    (False, False, True, True, "10304|20610|rule"),   # rule and reaction on a non-boundary species
+    (False, True, False, True, "20611"),             # constant, non-boundary: no reactions
+    (True, True, True, False, "20904|20903|constant"),  # constant: no rules
+])
+def test_s4_6_6_table_4(bc, const, rule, reaction, error):
+    """§4.6.6 Table 4 (p. 52): a non-boundary species cannot be changed by both a rule and a
+    reaction (20610); a constant non-boundary species cannot be a reactant (20611); a constant
+    species cannot be a rule target."""
+    kw = dict(species=[Species(id="S", compartment="c", initial_amount=1, boundary_condition=bc, constant=const)])
+    if rule:
+        kw["rate_rules"] = [RateRule(variable="S", formula="0")]
+    if reaction:
+        kw["reactions"] = [_rx()]
+    with pytest.raises(ValueError, match=error):
+        model_to_sbml_string(_model(**kw))
+
+
+def test_s4_6_6_table_4_allowed_combinations():
+    """§4.6.6 Table 4 (p. 52): a boundary species may have a rule *and* be a reactant; a
+    constant boundary species may be a reactant."""
+    a = Species(id="A", compartment="c", initial_amount=1, boundary_condition=True)
+    b = Species(id="B", compartment="c", initial_amount=1, boundary_condition=True, constant=True)
+    r = Reaction(id="r", reactants=[SpeciesReference(species="A", stoichiometry=1),
+                                    SpeciesReference(species="B", stoichiometry=1)],
+                 kinetic_law=KineticLaw(formula="k*A*B"))
+    write_read(_model(species=[a, b], reactions=[r], rate_rules=[RateRule(variable="A", formula="0.1")]))
+
+
+def test_s4_6_7_species_conversion_factor():
+    """§4.6.7 (p. 52): Species.conversionFactor names a constant parameter (20617, 20705)."""
+    m = _model(species=[Species(id="S", compartment="c", initial_amount=1, conversion_factor="cf")],
+               parameters=[Parameter(id="k", value=0.5), Parameter(id="cf", value=2.0)])
+    sm, back, _ = write_read(m)
+    assert sm.getSpecies("S").getConversionFactor() == "cf" and back.species[0].conversion_factor == "cf"
+    with pytest.raises(ValueError, match="20617|20216"):
+        _model(species=[Species(id="S", compartment="c", initial_amount=1, conversion_factor="nope")])
+
+
+# ---------------------------------------------------------------------------
+# §4.7 Parameter (pp. 53-56)
+# ---------------------------------------------------------------------------
+
+
+def test_s4_7_1_parameter_id():
+    """§4.7.1 (p. 54): Parameter.id is a required SId."""
+    sm, back, _ = write_read(_model(parameters=[Parameter(id="Km", value=1.0)]))
+    assert sm.getParameter("Km").getValue() == 1.0 and back.parameters[0].id == "Km"
+
+
+def test_s4_7_2_parameter_value_optional():
+    """§4.7.2 (p. 54): value is optional with no default."""
+    m = _model(parameters=[Parameter(id="k", value=None, constant=True)],
+               initial_assignments=[InitialAssignment(symbol="k", formula="2")])
+    sm, back, _ = write_read(m)
+    assert not sm.getParameter("k").isSetValue() and back.parameters[0].value is None
+
+
+def test_s4_7_3_parameter_units():
+    """§4.7.3 (p. 55): units are optional; written as given (or unset) and read back."""
+    m = _model(parameters=[Parameter(id="a", value=1, units="second"), Parameter(id="b", value=1, units=None)])
+    sm, back, _ = write_read(m)
+    assert sm.getParameter("a").getUnits() == "second" and not sm.getParameter("b").isSetUnits()
+    assert [p.units for p in back.parameters] == ["second", None]
+
+
+def test_s4_7_4_parameter_constant():
+    """§4.7.4 (p. 55): constant is required; rule targets are written constant=false (D1)."""
+    ir = from_dict({"species": {"S": 1}, "parameters": {"k": 0.1}, "assignment_rules": {"v": "k*S"},
+                    "odes": {"S": "-v"}})
+    sm, back, _ = write_read(ir)
+    assert sm.getParameter("k").getConstant() and not sm.getParameter("v").getConstant()
+
+
+def test_s4_7_5_parameter_sbo_term():
+    """§4.7.5 (p. 55): Parameter.sboTerm (SBO:0000545 branch)."""
+    sm, back, _ = write_read(_model(parameters=[Parameter(id="k", value=1, sbo_term="SBO:0000027")]))
+    assert sm.getParameter("k").getSBOTermID() == "SBO:0000027" and back.parameters[0].sbo_term == "SBO:0000027"
+
+
+# ---------------------------------------------------------------------------
+# §4.8 InitialAssignment (pp. 56-59)
+# ---------------------------------------------------------------------------
+
+
+def test_s4_8_1_initial_assignment_id():
+    """§4.8.1 (p. 56): InitialAssignment.id is an optional SId."""
+    m = _model(parameters=[Parameter(id="k", value=1), Parameter(id="q", constant=True)],
+               initial_assignments=[InitialAssignment(id="ia_q", symbol="q", formula="k")])
+    sm, back, _ = write_read(m)
+    assert sm.getInitialAssignment("q").getIdAttribute() == "ia_q" and back.initial_assignments[0].id == "ia_q"
+
+
+@pytest.mark.parametrize("target", ["c", "S", "k", "sr"])
+def test_s4_8_2_symbol_kinds(target):
+    """§4.8.2 (p. 56): symbol is a compartment, species, species reference or parameter."""
+    r = Reaction(id="r", reactants=[SpeciesReference(id="sr", species="S", stoichiometry=1, constant=True)],
+                 kinetic_law=KineticLaw(formula="0.1*S"))
+    m = _model(reactions=[r], initial_assignments=[InitialAssignment(symbol=target, formula="2")])
+    sm, back, _ = write_read(m)
+    assert back.initial_assignments[0].symbol == target
+
+
+def test_s4_8_2_symbol_cannot_be_a_reaction():
+    """§4.8.2 (p. 56): a reaction id is not a valid symbol (rule 20801); neither is a missing id;
+    two initial assignments cannot share a symbol (20802)."""
+    with pytest.raises(ValueError, match="20801"):
+        _model(reactions=[_rx()], initial_assignments=[InitialAssignment(symbol="r", formula="1")])
+    with pytest.raises(ValueError, match="20802"):
+        _model(initial_assignments=[InitialAssignment(symbol="k", formula="1"),
+                                    InitialAssignment(symbol="k", formula="2")])
+
+
+def test_s4_8_3_initial_assignment_math():
+    """§4.8.3 (p. 57): math is optional (0..1)."""
+    m = _model(parameters=[Parameter(id="k", value=1)], initial_assignments=[InitialAssignment(symbol="k")])
+    sm, back, _ = write_read(m)
+    assert not sm.getInitialAssignment("k").isSetMath() and back.initial_assignments[0].formula is None
+
+
+def test_s4_8_4_initial_assignment_sbo_term():
+    """§4.8.4 (p. 57): InitialAssignment.sboTerm (SBO:0000064 branch)."""
+    m = _model(initial_assignments=[InitialAssignment(symbol="k", formula="1", sbo_term="SBO:0000064")])
+    sm, back, _ = write_read(m)
+    assert sm.getInitialAssignment("k").getSBOTermID() == "SBO:0000064"
+
+
+def test_s4_8_5_no_initial_and_assignment_rule_on_same_symbol():
+    """§4.8.5 (p. 57): a symbol cannot have both an initial assignment and an assignment rule
+    (rule 20803); for a species the assigned value is an amount or a concentration per
+    hasOnlySubstanceUnits."""
+    with pytest.raises(ValueError, match="20803"):
+        _model(parameters=[Parameter(id="k", value=1), Parameter(id="p", constant=False)],
+               initial_assignments=[InitialAssignment(symbol="p", formula="1")],
+               assignment_rules=[AssignmentRule(variable="p", formula="k")])
+    m = _model(species=[Species(id="S", compartment="c", has_only_substance_units=False)],
+               initial_assignments=[InitialAssignment(symbol="S", formula="2")])
+    write_read(m)
+
+
+# ---------------------------------------------------------------------------
+# §4.9 Rules (pp. 59-66)
+# ---------------------------------------------------------------------------
+
+
+def test_s4_9_1_rule_math_optional():
+    """§4.9.1 (p. 60): Rule.math is optional (0..1)."""
+    m = _model(parameters=[Parameter(id="p", constant=False, value=1)],
+               assignment_rules=[AssignmentRule(variable="p", formula=None)])
+    sm, back, _ = write_read(m)
+    assert not sm.getRule(0).isSetMath() and back.assignment_rules[0].formula is None
+
+
+def test_s4_9_1_rule_sbase():
+    """§4.9.1 (p. 60): rules carry id, name and sboTerm (SBO:0000064 branch)."""
+    m = _model(rate_rules=[RateRule(id="rr", name="decay", variable="S", formula="-k*S", sbo_term="SBO:0000064")])
+    sm, back, _ = write_read(m)
+    r = sm.getRule(0)
+    assert (r.getIdAttribute(), r.getName(), r.getSBOTermID()) == ("rr", "decay", "SBO:0000064")
+    assert (back.rate_rules[0].id, back.rate_rules[0].name) == ("rr", "decay")
+
+
+def test_s4_9_2_algebraic_rule():
+    """§4.9.2 (p. 61): AlgebraicRule `0 = f(x)` determines a non-constant variable."""
+    m = _model(parameters=[Parameter(id="k", value=1), Parameter(id="x", value=1, constant=False)],
+               algebraic_rules=[AlgebraicRule(formula="x - 2*k")])
+    sm, back, _ = write_read(m)
+    assert sm.getRule(0).isAlgebraic() and back.algebraic_rules[0].formula.replace(" ", "") == "-2*k+x" or \
+        back.algebraic_rules[0].formula.replace(" ", "") in ("x-2*k", "-2*k+x")
+    assert 10601 not in rule_ids(sm.getSBMLDocument())
+
+
+def test_s4_9_3_assignment_rule_variable():
+    """§4.9.3 (p. 62): an assignment rule's variable is a non-constant compartment, species,
+    species reference or parameter (20901, 20903); an undeclared one becomes a parameter (D1)."""
+    r = Reaction(id="r", reactants=[SpeciesReference(id="sr", species="S", constant=False)],
+                 kinetic_law=KineticLaw(formula="0.1*S"))
+    m = _model(compartments=[Compartment(id="c", size=1, constant=False)], reactions=[r],
+               species=[Species(id="S", compartment="c", initial_amount=1), Species(id="B", compartment="c",
+                                                                                   boundary_condition=True)],
+               assignment_rules=[AssignmentRule(variable=v, formula="1") for v in ("c", "B", "sr", "new")])
+    sm, back, _ = write_read(m)
+    assert {r.variable for r in back.assignment_rules} == {"c", "B", "sr", "new"}
+    assert not sm.getParameter("new").getConstant()
+
+
+def test_s4_9_4_rate_rule_variable():
+    """§4.9.4 (p. 63): a rate rule's variable is a non-constant compartment, species, species
+    reference or parameter (20902, 20904)."""
+    r = Reaction(id="r", reactants=[SpeciesReference(id="sr", species="S", constant=False, stoichiometry=1)],
+                 kinetic_law=KineticLaw(formula="0.1*S"))
+    m = _model(compartments=[Compartment(id="c", size=1, constant=False)], reactions=[r],
+               species=[Species(id="S", compartment="c", initial_amount=1),
+                        Species(id="B", compartment="c", initial_amount=1, boundary_condition=True)],
+               parameters=[Parameter(id="k", value=1, constant=False)],
+               rate_rules=[RateRule(variable=v, formula="0.1") for v in ("c", "B", "sr", "k")])
+    sm, back, _ = write_read(m)
+    assert {r.variable for r in back.rate_rules} == {"c", "B", "sr", "k"}
+    with pytest.raises(ValueError, match="20902"):
+        _model(rate_rules=[RateRule(variable="r_none", formula="1")])
+
+
+@pytest.mark.parametrize("rules", [
+    dict(rate_rules=[RateRule(variable="S", formula="1"), RateRule(variable="S", formula="2")]),
+    dict(rate_rules=[RateRule(variable="S", formula="1")], assignment_rules=[AssignmentRule(variable="S", formula="2")]),
+])
+def test_s4_9_5_one_rule_per_variable(rules):
+    """§4.9.5 (p. 64): at most one rate or assignment rule per variable (rule 10304)."""
+    with pytest.raises(ValueError, match="10304"):
+        _model(**rules)
+
+
+def test_s4_9_5_no_algebraic_loops():
+    """§4.9.5 (p. 64): assignment rules must not form a loop (rule 20906)."""
+    from ode2sbml.validators.structure import algebraic_loops
+
+    m = _model(parameters=[Parameter(id="a", constant=False), Parameter(id="b", constant=False)],
+               assignment_rules=[AssignmentRule(variable="a", formula="b + 1"),
+                                 AssignmentRule(variable="b", formula="a + 1")])
+    doc = libsbml.readSBMLFromString(model_to_sbml_string(m))
+    _KEEP.append(doc)
+    assert algebraic_loops(doc.getModel())
+    assert 20906 in rule_ids(doc)
+
+
+def test_s4_9_5_not_overdetermined():
+    """§4.9.5 (p. 65), Appendix B (p. 175): the model must not be overdetermined (10601)."""
+    from ode2sbml.validators.structure import overdetermined
+
+    m = _model(parameters=[Parameter(id="x", value=1, constant=False)],
+               assignment_rules=[AssignmentRule(variable="x", formula="2")],
+               algebraic_rules=[AlgebraicRule(formula="x - 2")])
+    doc = libsbml.readSBMLFromString(model_to_sbml_string(m))
+    _KEEP.append(doc)
+    assert overdetermined(doc.getModel())
+    assert 10601 in rule_ids(doc)
+
+
+# ---------------------------------------------------------------------------
+# §4.10 Constraint (pp. 66-68)
+# ---------------------------------------------------------------------------
+
+
+def test_s4_10_1_constraint_math():
+    """§4.10.1 (p. 66): Constraint.math is an optional boolean expression."""
+    m = _model(constraints=[Constraint(formula="S >= 0"), Constraint()])
+    sm, back, _ = write_read(m)
+    assert sm.getConstraint(0).isSetMath() and not sm.getConstraint(1).isSetMath()
+    assert back.constraints[0].formula.replace(" ", "") == "S>=0" and back.constraints[1].formula is None
+
+
+def test_s4_10_2_constraint_message_xhtml():
+    """§4.10.2 (p. 67): message is XHTML (rules 21004, 21005); plain text is wrapped."""
+    m = _model(constraints=[Constraint(formula="S >= 0", message="S went negative")])
+    sm, back, _ = write_read(m)
+    msg = sm.getConstraint(0).getMessageString()
+    assert "http://www.w3.org/1999/xhtml" in msg and "S went negative" in msg
+    assert "S went negative" in back.constraints[0].message
+
+
+def test_s4_10_3_constraint_semantics_documented():
+    """§4.10.3 (p. 67): what a simulator does when a constraint fails is tool-defined; the
+    docs say ode2sbml writes constraints and does not evaluate them."""
+    text = (ROOT / "docs" / "reference" / "input-conventions.md").read_text()
+    assert "§4.10.3" in text
+
+
+def test_s4_10_constraint_sbase():
+    """§4.10 Table 6 (p. 98): Constraint id, name and sboTerm (SBO:0000064)."""
+    m = _model(constraints=[Constraint(id="pos", name="positive", formula="S >= 0", sbo_term="SBO:0000064")])
+    sm, back, _ = write_read(m)
+    c = sm.getConstraint(0)
+    assert (c.getIdAttribute(), c.getName(), c.getSBOTermID()) == ("pos", "positive", "SBO:0000064")
+
+
+# ---------------------------------------------------------------------------
+# §4.11 Reaction (pp. 68-79)
+# ---------------------------------------------------------------------------
+
+
+def _reaction_model(**rkw) -> ODEModel:
+    rkw.setdefault("id", "r")
+    rkw.setdefault("reactants", [SpeciesReference(species="A", stoichiometry=1)])
+    rkw.setdefault("products", [SpeciesReference(species="B", stoichiometry=2)])
+    rkw.setdefault("kinetic_law", KineticLaw(formula="k*A"))
+    return _model(species=[Species(id="A", compartment="c", initial_amount=1),
+                           Species(id="B", compartment="c", initial_amount=0),
+                           Species(id="E", compartment="c", initial_amount=1)],
+                  reactions=[Reaction(**rkw)])
+
+
+def test_s4_11_1_reaction_id():
+    """§4.11.1 (p. 69): Reaction.id is a required SId."""
+    sm, back, _ = write_read(_reaction_model(id="conv"))
+    assert sm.getReaction("conv") is not None and back.reactions[0].id == "conv"
+    with pytest.raises(ValueError):
+        Reaction(id="9r")
+
+
+@pytest.mark.parametrize("rev", [True, False])
+def test_s4_11_1_reversible(rev):
+    """§4.11.1 (p. 69): reversible is a required boolean."""
+    sm, back, _ = write_read(_reaction_model(reversible=rev))
+    assert sm.getReaction("r").getReversible() is rev and back.reactions[0].reversible is rev
+
+
+def test_s4_11_1_reaction_compartment():
+    """§4.11.1 (p. 69): compartment is an optional reference to a compartment (rule 21107)."""
+    sm, back, _ = write_read(_reaction_model(compartment="c"))
+    assert sm.getReaction("r").getCompartment() == "c" and back.reactions[0].compartment == "c"
+    sm, back, _ = write_read(_reaction_model())
+    assert not sm.getReaction("r").isSetCompartment()
+    with pytest.raises(ValueError, match="21107"):
+        _reaction_model(compartment="nowhere")
+
+
+def test_s4_11_1_lists_may_be_empty():
+    """§4.11.1 (p. 69): in L3V2 a reaction may have no reactants, products or modifiers."""
+    sm, back, xml = write_read(_reaction_model(reactants=[], products=[], kinetic_law=KineticLaw(formula="k")))
+    r = sm.getReaction("r")
+    assert (r.getNumReactants(), r.getNumProducts(), r.getNumModifiers()) == (0, 0, 0)
+    assert back.reactions[0].reactants == []
+
+
+def test_s4_11_1_reaction_sbo_term():
+    """§4.11.1 (p. 69): Reaction.sboTerm (SBO:0000231 branch)."""
+    sm, back, _ = write_read(_reaction_model(sbo_term="SBO:0000176"))
+    assert sm.getReaction("r").getSBOTermID() == "SBO:0000176" and back.reactions[0].sbo_term == "SBO:0000176"
+
+
+def test_s4_11_2_species_reference_species():
+    """§4.11.2 (p. 70): SpeciesReference.species is a required reference to a species (21111)."""
+    sm, back, _ = write_read(_reaction_model())
+    assert sm.getReaction("r").getReactant(0).getSpecies() == "A"
+    with pytest.raises(ValueError, match="21111"):
+        _reaction_model(reactants=[SpeciesReference(species="Z", stoichiometry=1)])
+
+
+def test_s4_11_2_species_reference_id_in_math():
+    """§4.11.2 (p. 70): a SpeciesReference id may be used in math, meaning its stoichiometry."""
+    m = _reaction_model(products=[SpeciesReference(id="sB", species="B", stoichiometry=2, constant=True)])
+    m = m.model_copy(update={"parameters": [Parameter(id="k", value=0.5), Parameter(id="q", constant=True)],
+                             "initial_assignments": [InitialAssignment(symbol="q", formula="sB*3")]})
+    m = ODEModel(**m.model_dump(exclude={"schema_version"}) | {"schema_version": m.schema_version})
+    sm, back, _ = write_read(m)
+    assert sm.getReaction("r").getProduct(0).getId() == "sB"
+    assert back.reactions[0].products[0].id == "sB"
+
+
+def test_s4_11_3_stoichiometry_optional():
+    """§4.11.3 (p. 71): stoichiometry is optional with no default; unset stays unset."""
+    sm, back, _ = write_read(_reaction_model(reactants=[SpeciesReference(species="A", stoichiometry=None,
+                                                                         constant=False)]))
+    sr = sm.getReaction("r").getReactant(0)
+    assert not sr.isSetStoichiometry() and back.reactions[0].reactants[0].stoichiometry is None
+    sm, _, _ = write_read(_reaction_model(reactants=[SpeciesReference(species="A", stoichiometry=0.5)]))
+    assert sm.getReaction("r").getReactant(0).getStoichiometry() == 0.5
+
+
+def test_s4_11_3_variable_stoichiometry():
+    """§4.11.3 (p. 71): a non-constant SpeciesReference may be changed by a rule, initial
+    assignment or event; a constant one may not (20903)."""
+    m = _reaction_model(products=[SpeciesReference(id="sB", species="B", constant=False, stoichiometry=1)])
+    m = ODEModel(**m.model_dump() | {"rate_rules": [RateRule(variable="sB", formula="0.1")]})
+    sm, back, _ = write_read(m)
+    assert not sm.getReaction("r").getProduct(0).getConstant()
+    bad = _reaction_model(products=[SpeciesReference(id="sB", species="B", constant=True, stoichiometry=1)])
+    with pytest.raises(ValueError, match="20903|20904"):
+        model_to_sbml_string(ODEModel(**bad.model_dump() | {"rate_rules": [RateRule(variable="sB", formula="0.1")]}))
+
+
+def test_s4_11_3_species_reference_sbo_term():
+    """§4.11.3 (p. 72): SpeciesReference.sboTerm (SBO:0000003 branch)."""
+    sm, back, _ = write_read(_reaction_model(reactants=[SpeciesReference(species="A", stoichiometry=1,
+                                                                         sbo_term="SBO:0000010")]))
+    assert sm.getReaction("r").getReactant(0).getSBOTermID() == "SBO:0000010"
+
+
+def test_s4_11_4_modifier_species_reference():
+    """§4.11.4 (p. 73): ModifierSpeciesReference.species names a species (21111)."""
+    sm, back, _ = write_read(_reaction_model(modifiers=[ModifierSpeciesReference(species="E", sbo_term="SBO:0000013")],
+                                             kinetic_law=KineticLaw(formula="k*A*E")))
+    mod = sm.getReaction("r").getModifier(0)
+    assert mod.getSpecies() == "E" and mod.getSBOTermID() == "SBO:0000013"
+    assert back.reactions[0].modifiers[0].species == "E"
+    with pytest.raises(ValueError, match="21111"):
+        _reaction_model(modifiers=[ModifierSpeciesReference(species="nope")])
+
+
+def test_s4_11_5_kinetic_law_math():
+    """§4.11.5 (p. 74): KineticLaw.math is optional and gives the rate in extent/time; the
+    kinetic law itself is optional."""
+    sm, back, _ = write_read(_reaction_model())
+    assert sm.getReaction("r").getKineticLaw().isSetMath()
+    sm, back, _ = write_read(_reaction_model(kinetic_law=KineticLaw()))
+    assert not sm.getReaction("r").getKineticLaw().isSetMath()
+    sm, back, _ = write_read(_reaction_model(kinetic_law=None))
+    assert not sm.getReaction("r").isSetKineticLaw() and back.reactions[0].kinetic_law is None
+
+
+def test_s4_11_5_kinetic_law_sbo_term():
+    """§4.11.5 (p. 75): KineticLaw.sboTerm (SBO:0000001 branch)."""
+    sm, back, _ = write_read(_reaction_model(kinetic_law=KineticLaw(formula="k*A", sbo_term="SBO:0000049")))
+    assert sm.getReaction("r").getKineticLaw().getSBOTermID() == "SBO:0000049"
+    assert back.reactions[0].kinetic_law.sbo_term == "SBO:0000049"
+
+
+def test_s4_11_6_local_parameter_id_and_value():
+    """§4.11.6 (pp. 75-76): LocalParameter id (a LocalSId that shadows globals), optional value
+    and units."""
+    lps = [LocalParameter(id="k", value=2.0, units="dimensionless"), LocalParameter(id="h")]
+    sm, back, _ = write_read(_reaction_model(kinetic_law=KineticLaw(formula="k*h*A", local_parameters=lps)))
+    law = sm.getReaction("r").getKineticLaw()
+    assert law.getLocalParameter("k").getValue() == 2.0 and law.getLocalParameter("k").getUnits() == "dimensionless"
+    assert not law.getLocalParameter("h").isSetValue()
+    assert back.reactions[0].kinetic_law.local_parameters == lps
+
+
+def test_s4_11_6_local_parameters_are_constant():
+    """§4.11.6 (p. 76): a LocalParameter has no `constant` and cannot be a rule or event
+    target (rules 21172, 21173): a rule on its name targets nothing in the model."""
+    assert "constant" not in LocalParameter.model_fields
+    r = Reaction(id="r", reactants=[SpeciesReference(species="S", stoichiometry=1)],
+                 kinetic_law=KineticLaw(formula="kl*S", local_parameters=[LocalParameter(id="kl", value=1)]))
+    with pytest.raises(ValueError, match="2090"):
+        _model(reactions=[r], rate_rules=[RateRule(variable="kl", formula="0")])
+
+
+def test_s4_11_7_reaction_rates_enter_species_odes():
+    """§4.11.7 (p. 77): reactions change their non-boundary species by stoichiometry × rate;
+    the writer leaves that to the simulator, so the written reaction keeps the stoichiometry,
+    rate and boundary flags (simulation: test-suite cases tagged Reaction)."""
+    m = _model(species=[Species(id="A", compartment="c", initial_amount=1),
+                        Species(id="B", compartment="c", initial_amount=0, boundary_condition=True)],
+               reactions=[Reaction(id="r", reactants=[SpeciesReference(species="A", stoichiometry=2)],
+                                   products=[SpeciesReference(species="B", stoichiometry=1)],
+                                   kinetic_law=KineticLaw(formula="k*A"))])
+    sm, back, _ = write_read(m)
+    assert sm.getNumRules() == 0  # no rate rules invented for reaction species
+    assert sm.getReaction("r").getReactant(0).getStoichiometry() == 2
+    keep = {"kinetic_law"}
+    assert back.reactions[0].model_dump(exclude=keep) == m.reactions[0].model_dump(exclude=keep)
+    assert back.reactions[0].kinetic_law.formula.replace(" ", "") in ("k*A", "A*k")
+
+
+def test_s4_11_7_conversion_factors_species_over_model():
+    """§4.11.7 (p. 78): a species' conversionFactor overrides the model's; both are written."""
+    m = _model(conversion_factor="cfm", species=[Species(id="A", compartment="c", initial_amount=1,
+                                                       conversion_factor="cfs"),
+                                               Species(id="B", compartment="c", initial_amount=1)],
+               parameters=[Parameter(id="k", value=1), Parameter(id="cfm", value=2), Parameter(id="cfs", value=3)],
+               reactions=[Reaction(id="r", reactants=[SpeciesReference(species="A", stoichiometry=1)],
+                                   products=[SpeciesReference(species="B", stoichiometry=1)],
+                                   kinetic_law=KineticLaw(formula="k*A"))])
+    sm, back, _ = write_read(m)
+    assert sm.getConversionFactor() == "cfm" and sm.getSpecies("A").getConversionFactor() == "cfs"
+    assert not sm.getSpecies("B").isSetConversionFactor()
+
+
+def test_s4_11_8_reaction_id_in_math_is_its_rate():
+    """§4.11.8 (p. 79): a reaction id in math means the reaction's rate."""
+    m = _reaction_model()
+    m = ODEModel(**m.model_dump() | {"parameters": [Parameter(id="k", value=1), Parameter(id="v", constant=False)],
+                                     "assignment_rules": [AssignmentRule(variable="v", formula="2*r")]})
+    sm, back, _ = write_read(m)
+    assert "r" in back.assignment_rules[0].formula
+
+
+def test_appendix_c_variable_stoichiometry_units():
+    """Appendix C (p. 178): with variable stoichiometry, unit consistency of the species ODE is
+    the modeller's to check; the writer keeps the stoichiometry math as given and libsbml's
+    unit checks (10513/10514) run on it."""
+    m = _reaction_model(products=[SpeciesReference(id="sB", species="B", constant=False)])
+    m = ODEModel(**m.model_dump() | {"assignment_rules": [AssignmentRule(variable="sB", formula="2 + 0*time")]})
+    sm, back, _ = write_read(m)
+    assert sm.getRuleByVariable("sB") is not None
+    assert back.reactions[0].products[0].constant is False
+    text = (ROOT / "docs" / "reference" / "input-conventions.md").read_text()
+    assert "Appendix C" in text
+
+
+# ---------------------------------------------------------------------------
+# §4.12 Event (pp. 79-91)
+# ---------------------------------------------------------------------------
+
+
+def _event_model(**ekw) -> ODEModel:
+    ekw.setdefault("trigger", Trigger(formula="t > 1"))
+    ekw.setdefault("assignments", [EventAssignment(variable="S", formula="0")])
+    return _model(events=[Event(**ekw)])
+
+
+def test_s4_12_1_event_id_and_name():
+    """§4.12.1 (p. 81): Event id and name are optional."""
+    sm, back, _ = write_read(_event_model(id="reset", name="reset S"))
+    e = sm.getEvent(0)
+    assert (e.getId(), e.getName()) == ("reset", "reset S") and back.events[0].id == "reset"
+    sm, back, _ = write_read(_event_model())
+    assert not sm.getEvent(0).isSetId()
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_s4_12_1_use_values_from_trigger_time(flag):
+    """§4.12.1 (p. 81): useValuesFromTriggerTime is required and written as given (D5)."""
+    sm, back, _ = write_read(_event_model(use_values_from_trigger_time=flag, delay=Delay(formula="1")))
+    assert sm.getEvent(0).getUseValuesFromTriggerTime() is flag
+    assert back.events[0].use_values_from_trigger_time is flag
+
+
+def test_s4_12_1_event_sbo_term():
+    """§4.12.1 (p. 81): Event.sboTerm (SBO:0000231 branch)."""
+    sm, back, _ = write_read(_event_model(sbo_term="SBO:0000231"))
+    assert sm.getEvent(0).getSBOTermID() == "SBO:0000231" and back.events[0].sbo_term == "SBO:0000231"
+
+
+def test_s4_12_2_trigger_math():
+    """§4.12.2 (p. 81): Trigger is 0..1 in L3V2 and its math 0..1; written as given."""
+    sm, back, _ = write_read(_event_model(trigger=Trigger(formula="S < 0.5")))
+    assert sm.getEvent(0).getTrigger().isSetMath()
+    sm, back, _ = write_read(_event_model(trigger=None))
+    assert not sm.getEvent(0).isSetTrigger() and back.events[0].trigger is None
+
+
+@pytest.mark.parametrize("initial_value, persistent", [(True, True), (True, False), (False, True), (False, False)])
+def test_s4_12_2_trigger_initial_value_and_persistent(initial_value, persistent):
+    """§4.12.2 (p. 82): Trigger.initialValue and Trigger.persistent are required and written
+    as given (D5)."""
+    sm, back, _ = write_read(_event_model(trigger=Trigger(formula="t > 1", initial_value=initial_value,
+                                                          persistent=persistent)))
+    t = sm.getEvent(0).getTrigger()
+    assert (t.getInitialValue(), t.getPersistent()) == (initial_value, persistent)
+    assert (back.events[0].trigger.initial_value, back.events[0].trigger.persistent) == (initial_value, persistent)
+
+
+def test_s4_12_2_trigger_sbase():
+    """§4.12.2 (p. 81): Trigger carries SBase content (sboTerm SBO:0000064, notes)."""
+    sm, back, _ = write_read(_event_model(trigger=Trigger(formula="t > 1", sbo_term="SBO:0000064", notes="when")))
+    t = sm.getEvent(0).getTrigger()
+    assert t.getSBOTermID() == "SBO:0000064" and "when" in t.getNotesString()
+
+
+def test_s4_12_3_priority():
+    """§4.12.3 (p. 83): Priority is optional; its math is a numeric expression."""
+    sm, back, _ = write_read(_event_model(priority=Priority(formula="2*k")))
+    assert sm.getEvent(0).isSetPriority()
+    assert back.events[0].priority.formula.replace(" ", "") == "2*k"
+    sm, _, _ = write_read(_event_model())
+    assert not sm.getEvent(0).isSetPriority()
+
+
+def test_s4_12_4_delay_expression():
+    """§4.12.4 (p. 84): Delay is optional; its math is an expression in time units (D5)."""
+    sm, back, _ = write_read(_event_model(delay=Delay(formula="k + 1")))
+    assert sm.getEvent(0).isSetDelay()
+    assert back.events[0].delay.formula.replace(" ", "") in ("k+1", "1+k")
+
+
+@pytest.mark.parametrize("target", ["c", "S", "k", "sr"])
+def test_s4_12_5_event_assignment_variable(target):
+    """§4.12.5 (p. 86): an event assignment targets a non-constant compartment, species,
+    species reference or parameter (21211, 21212); one variable once per event (10305)."""
+    r = Reaction(id="r", reactants=[SpeciesReference(id="sr", species="S", stoichiometry=1, constant=False)],
+                 kinetic_law=KineticLaw(formula="0.1*S"))
+    m = _model(compartments=[Compartment(id="c", size=1, constant=False)], reactions=[r],
+               events=[Event(trigger=Trigger(formula="t > 1"), assignments=[EventAssignment(variable=target, formula="2")])])
+    sm, back, _ = write_read(m)
+    assert sm.getEvent(0).getEventAssignment(0).getVariable() == target
+    with pytest.raises(ValueError, match="10305"):
+        _event_model(assignments=[EventAssignment(variable="S", formula="0"), EventAssignment(variable="S", formula="1")])
+
+
+def test_s4_12_5_event_assignment_math():
+    """§4.12.5 (p. 86): EventAssignment.math is optional (0..1); for a species the value is an
+    amount or a concentration per hasOnlySubstanceUnits."""
+    sm, back, _ = write_read(_event_model(assignments=[EventAssignment(variable="S", formula="S/2"),
+                                                       EventAssignment(variable="k")]))
+    eas = sm.getEvent(0)
+    assert eas.getEventAssignment(0).isSetMath() and not eas.getEventAssignment(1).isSetMath()
+    assert back.events[0].assignments[1].formula is None
+
+
+def test_s4_12_5_event_assignment_sbase():
+    """§4.12.5 (p. 86): EventAssignment id, name and sboTerm (SBO:0000064)."""
+    sm, back, _ = write_read(_event_model(assignments=[EventAssignment(id="ea", name="zero", variable="S",
+                                                                       formula="0", sbo_term="SBO:0000064")]))
+    ea = sm.getEvent(0).getEventAssignment(0)
+    assert (ea.getIdAttribute(), ea.getName(), ea.getSBOTermID()) == ("ea", "zero", "SBO:0000064")
+
+
+def test_s4_12_7_execution_semantics_are_the_simulators():
+    """§4.12.7 (p. 89): firing, delays, persistence, priority, simultaneity and t=0 behaviour
+    are executed by the simulator; the writer passes every input to them unchanged (checked by
+    the test-suite Event* cases, see test_spec_semantics_by_tag)."""
+    e = Event(id="e", use_values_from_trigger_time=False,
+              trigger=Trigger(formula="S < 0.5", initial_value=False, persistent=False),
+              priority=Priority(formula="1"), delay=Delay(formula="0.5"),
+              assignments=[EventAssignment(variable="S", formula="1")])
+    sm, back, _ = write_read(_model(events=[e]))
+    assert back.events[0] == e
+
+
+# ---------------------------------------------------------------------------
+# §5 SBO (pp. 91-99)
+# ---------------------------------------------------------------------------
+
+
+def test_s5_2_3_table_6_sbo_on_every_class():
+    """§5.2.3 Table 6 (p. 98): every class takes an sboTerm from its branch; with the
+    recommended branches libsbml's SBO checks (107xx) report nothing."""
+    sm, back, _ = write_read(_every_class_model())
+    assert not [i for i in rule_ids(sm.getSBMLDocument()) if 10700 <= i < 10800]
+    for a, b in zip(_every_class_model()._all_sbase(), back._all_sbase(), strict=True):
+        assert a.sbo_term == b.sbo_term
+
+
+def test_s5_2_3_wrong_sbo_branch_is_reported():
+    """§5.2.3 Table 6 (p. 98): an SBO term from the wrong branch is a libsbml warning (10713
+    for a species); validate_sbml_string reports it with the rule id."""
+    from ode2sbml.validators.sbml_validator import validate_sbml_string
+
+    m = _model(species=[Species(id="S", compartment="c", initial_amount=1, sbo_term="SBO:0000001")])
+    with pytest.warns(UserWarning, match="10713"):
+        result = validate_sbml_string(model_to_sbml_string(m))
+    assert "10713" in str(result)
+
+
+def test_s5_3_sbo_goes_in_sbo_term_not_annotation():
+    """§5.3 (p. 97): SBO terms are written to the sboTerm attribute, not as annotation."""
+    _, _, xml = write_read(_model(parameters=[Parameter(id="k", value=1, sbo_term="SBO:0000027")]))
+    assert 'sboTerm="SBO:0000027"' in xml and "biomodels.net/SBO" not in xml and "SBO:0000027<" not in xml
+
+
+# ---------------------------------------------------------------------------
+# §6 Annotations (pp. 100-112)
+# ---------------------------------------------------------------------------
+
+
+def test_s6_2_rdf_about_metaid():
+    """§6.2-6.3 (pp. 100-101): MIRIAM annotation is rdf:RDF with rdf:Description
+    rdf:about="#<metaid>" of the annotated element."""
+    m = _model(species=[Species(id="S", compartment="c", initial_amount=1, metaid="mS",
+                                annotations=[CVTerm(qualifier="BQB_IS", resources=["https://identifiers.org/CHEBI:15422"])])])
+    sm, back, xml = write_read(m)
+    assert 'rdf:about="#mS"' in xml and "<rdf:RDF" in xml
+    cv = sm.getSpecies("S").getCVTerm(0)
+    assert cv.getResourceURI(0) == "https://identifiers.org/CHEBI:15422"
+
+
+def test_s6_4_resource_uris_kept_verbatim():
+    """§6.4 (p. 102): resources are URIs (identifiers.org recommended, §8.1.4); kept verbatim."""
+    uris = ["https://identifiers.org/uniprot:P12345", "urn:miriam:obo.go:GO%3A0005737"]
+    m = _model(parameters=[Parameter(id="k", value=1, annotations=[CVTerm(qualifier="BQB_IS_VERSION_OF", resources=uris)])])
+    _, back, _ = write_read(m)
+    assert back.parameters[0].annotations[0].resources == uris
+
+
+@pytest.mark.parametrize("qualifier", ["BQB_IS", "BQB_HAS_PART", "BQB_IS_PART_OF", "BQB_IS_VERSION_OF",
+                                       "BQB_HAS_VERSION", "BQB_IS_HOMOLOG_TO", "BQB_IS_DESCRIBED_BY",
+                                       "BQB_IS_ENCODED_BY", "BQB_ENCODES", "BQB_OCCURS_IN", "BQB_HAS_PROPERTY",
+                                       "BQB_IS_PROPERTY_OF", "BQB_HAS_TAXON",
+                                       "BQM_IS", "BQM_IS_DESCRIBED_BY", "BQM_IS_DERIVED_FROM",
+                                       "BQM_IS_INSTANCE_OF", "BQM_HAS_INSTANCE"])
+def test_s6_5_qualifiers(qualifier):
+    """§6.5 (p. 103): biological (bqbiol) and model (bqmodel) qualifiers round-trip."""
+    m = _model(annotations=[CVTerm(qualifier=qualifier, resources=["https://identifiers.org/x:1"])])
+    _, back, xml = write_read(m)
+    assert back.annotations[0].qualifier == qualifier
+    assert ("bqmodel:" if qualifier.startswith("BQM") else "bqbiol:") in xml
+
+
+def test_s6_5_nested_annotations_kept_verbatim():
+    """§6.5 (p. 104): nested RDF inside a qualifier's Bag (syntax of §6.3 p. 101) is not
+    modelled; the reader keeps the whole annotation verbatim so the writer reproduces it
+    (DEC-005)."""
+    nested = ('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+              'xmlns:bqbiol="http://biomodels.net/biology-qualifiers/"><rdf:Description rdf:about="#mS">'
+              '<bqbiol:is><rdf:Bag><rdf:li rdf:resource="https://identifiers.org/x:1"/>'
+              '<bqbiol:isDescribedBy><rdf:Bag><rdf:li rdf:resource="https://identifiers.org/pubmed:1"/>'
+              '</rdf:Bag></bqbiol:isDescribedBy></rdf:Bag></bqbiol:is></rdf:Description></rdf:RDF>')
+    xml = (f'<?xml version="1.0" encoding="UTF-8"?><sbml {L3V2_NS}><model id="m"><listOfCompartments>'
+           '<compartment id="c" constant="true"/></listOfCompartments><listOfSpecies>'
+           '<species id="S" metaid="mS" compartment="c" hasOnlySubstanceUnits="true" boundaryCondition="false" '
+           f'constant="false"><annotation>{nested}</annotation></species></listOfSpecies></model></sbml>')
+    ir = from_sbml(xml)
+    _, _, out = write_read(ir)
+    assert "pubmed:1" in out
+
+
+def test_s3_2_6_non_rdf_annotation_preserved():
+    """§3.2.6 (p. 16): annotation elements other than MIRIAM RDF are kept verbatim."""
+    other = '<tool:layout xmlns:tool="http://example.org/tool" x="1" y="2"/>'
+    m = _model(compartments=[Compartment(id="c", size=1, annotation_xml=other)])
+    sm, back, _ = write_read(m)
+    assert "http://example.org/tool" in sm.getCompartment("c").getAnnotationString()
+    assert 'x="1"' in back.compartments[0].annotation_xml
+
+
+def test_s6_6_model_history_requires_metaid():
+    """§6.6 (p. 105): ModelHistory is RDF on the model, so the model gets a metaid; dates use
+    W3CDTF and are validated."""
+    sm, _, _ = write_read(_model(history=ModelHistory(creators=[Creator(family_name="Doe", given_name="Jo")],
+                                                       created="2026-01-02T03:04:05Z")))
+    assert sm.isSetMetaId()
+    with pytest.raises(ValueError):
+        ModelHistory(created="yesterday")
+
+
+# ---------------------------------------------------------------------------
+# §8 Recommended practices (pp. 146-154)
+# ---------------------------------------------------------------------------
+
+
+def test_s8_1_1_ids_come_from_the_user():
+    """§8.1.1 (p. 146): ids are the user's names; the writer invents none except metaids."""
+    ir = from_dict({"species": {"glucose": 1.0}, "parameters": {"k_uptake": 0.1}, "odes": {"glucose": "-k_uptake*glucose"}})
+    sm, _, _ = write_read(ir)
+    ids = {sm.getSpecies(i).getId() for i in range(sm.getNumSpecies())} | {
+        sm.getParameter(i).getId() for i in range(sm.getNumParameters())}
+    assert ids == {"glucose", "k_uptake"}
+
+
+def test_s8_1_2_numbers_go_to_attributes():
+    """§8.1.2 (p. 146): a plain number is written as the attribute value, an expression as an
+    InitialAssignment."""
+    ir = from_dict({"species": {"S": 1.0}, "parameters": {"k": 0.1, "j": 0.2},
+                    "initial_assignments": {"j": "2*k"}, "odes": {"S": "-k*S"}})
+    sm, _, _ = write_read(ir)
+    assert sm.getSpecies("S").getInitialAmount() == 1.0
+    assert sm.getNumInitialAssignments() == 1 and sm.getInitialAssignment("j") is not None
+
+
+def test_s8_1_3_constant_unless_changed():
+    """§8.1.3 (p. 147): constant=true unless the quantity changes; rule, event and reaction
+    targets are written constant=false."""
+    ir = from_dict({"species": {"S": 1.0}, "parameters": {"k": 0.1, "p": 0.0},
+                    "events": [{"trigger": "t > 1", "assignments": {"p": "1"}}], "odes": {"S": "-k*S"}})
+    sm, _, _ = write_read(ir)
+    assert sm.getParameter("k").getConstant() and not sm.getParameter("p").getConstant()
+    assert not sm.getSpecies("S").getConstant()
+
+
+def test_s8_1_4_identifiers_org_in_docs():
+    """§8.1.4 (p. 147): docs and examples use identifiers.org URIs on the annotated element."""
+    text = (ROOT / "docs" / "reference" / "input-conventions.md").read_text()
+    assert "identifiers.org" in text
+
+
+def test_s8_2_1_units_declared_from_use():
+    """§8.2.1 (p. 148): units are declared for what the model uses; the dict parser's defaults
+    give a model with no undeclared-unit warnings for its quantities."""
+    ir = from_dict({"species": {"S": 1.0}, "parameters": {"k": 0.1}, "parameter_units": {"k": "per_second"},
+                    "odes": {"S": "-k*S"}})
+    sm, _, _ = write_read(ir)
+    assert sm.getUnitDefinition("per_second") is not None
+    assert sm.getParameter("k").getUnits() == "per_second"
+
+
+def _rhs(t, y, p):
+    return [-p[0] * y[0]]
+
+
+def test_s8_2_2_compartment_size_always_set():
+    """§8.2.2 (p. 150): parsers always set the compartment size; a compartment the parser
+    creates because the user named none carries SBO:0000410 (implicit compartment), one the
+    user declares does not."""
+    import ode2sbml
+
+    x = sp.Symbol("x")
+    made = [from_dict({"species": {"S": 1.0}, "odes": {"S": "-S"}}),
+            ode2sbml.from_function(_rhs, ["x"], ["k"], {"x": 1.0}, {"k": 0.1}),
+            ode2sbml.from_sympy({x: -x}, {}, {x: 1.0})]
+    for ir in made:
+        sm, _, _ = write_read(ir)
+        c = sm.getCompartment(0)
+        assert c.isSetSize() and c.getSBOTermID() == "SBO:0000410"
+    declared = from_dict({"compartments": {"cyto": 2.0}, "species": {"S": 1.0}, "odes": {"S": "-S"}})
+    sm, _, _ = write_read(declared)
+    assert not sm.getCompartment("cyto").isSetSBOTerm()
+
+
+def test_s8_2_4_kinetic_laws_in_amount_per_time_documented():
+    """§8.2.4 (p. 153): kinetic laws are in substance/time (multiply concentrations by the
+    volume); the input-conventions docs say so."""
+    text = (ROOT / "docs" / "reference" / "input-conventions.md").read_text()
+    assert "§8.2.4" in text
+
+
+def test_s8_2_5_event_ordering_documented():
+    """§8.2.5 (p. 153): simultaneous events without priorities have no defined order; the docs
+    say so."""
+    text = (ROOT / "docs" / "reference" / "input-conventions.md").read_text()
+    assert "§8.2.5" in text
