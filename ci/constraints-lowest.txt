@@ -1,0 +1,15 @@
+# Lowest supported versions of the runtime dependencies (pyproject.toml floors).
+# CI installs these with `uv pip install -c ci/constraints-lowest.txt` on the
+# oldest supported Python, so the floors are tested, not guessed (fixes D9).
+# tests/test_regressions.py::test_D9_floors_match_lowest_constraints_file keeps
+# this file and pyproject.toml in sync.
+python-libsbml==5.20.4
+sympy==1.12
+sbmlmath==0.5.0
+petab==0.7.0
+click==8.0
+rich==13.0
+numpy==1.24
+pydantic==2.10
+pandas==1.5
+pyyaml==6.0

@@ -11,7 +11,7 @@
 [![Coverage](https://raw.githubusercontent.com/bibymaths/ode2sbml/main/coverage.svg)](https://github.com/bibymaths/ode2sbml)
 
 `ode2sbml` is a Python package that converts ordinary differential equation (ODE) systems
-written in Python into valid [SBML Level 3 Version 2](https://pmc.ncbi.nlm.nih.gov/articles/PMC6167032/)
+written in Python into valid [SBML Level 3 Version 2](https://doi.org/10.1515/jib-2019-0021)
 files and optionally [PEtab](https://petab.readthedocs.io) bundles for parameter estimation.
 
 ---
@@ -45,7 +45,7 @@ files and optionally [PEtab](https://petab.readthedocs.io) bundles for parameter
 
 ## References
 
-- [SBML Level 3 Version 2 Specification](https://pmc.ncbi.nlm.nih.gov/articles/PMC6167032/)
+- [SBML Level 3 Version 2 Core, Release 2 specification](https://doi.org/10.1515/jib-2019-0021)
 - [libsbml Python API](https://sbml.org/software/libsbml/)
 - [sbmlmath documentation](https://sbmlmath.readthedocs.io)
 - [PEtab documentation](https://petab.readthedocs.io)
