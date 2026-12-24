@@ -13,6 +13,8 @@ to_petab(model, outdir, observables, ...)
 
 from __future__ import annotations
 
+from .converters.petab_writer import write_petab
+from .converters.sbml_writer import model_to_sbml_string, write_sbml
 from .model import (
     AlgebraicRule,
     AssignmentRule,
@@ -42,8 +44,6 @@ from .model import (
     UnitDefinition,
 )
 from .parser import from_dict, from_function, from_sympy
-from .converters.sbml_writer import write_sbml, model_to_sbml_string
-from .converters.petab_writer import write_petab
 from .validators.sbml_validator import (
     SBMLValidationError,
     validate_sbml_doc,

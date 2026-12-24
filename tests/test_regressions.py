@@ -18,7 +18,6 @@ import ode2sbml
 from ode2sbml.converters.mathml_utils import astnode_to_formula, formula_to_astnode
 from ode2sbml.converters.sbml_writer import model_to_sbml_doc, model_to_sbml_string
 from ode2sbml.model import Compartment, EventTrigger, ODEModel, Parameter, RateRule, Species
-
 from tests.helpers import rule_ids, sbml_errors
 
 ROOT = Path(__file__).resolve().parents[1]

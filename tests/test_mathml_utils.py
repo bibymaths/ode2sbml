@@ -1,15 +1,15 @@
 """Tests for MathML utilities."""
 
+import libsbml
 import pytest
 import sympy as sp
-import libsbml
 
 from ode2sbml.converters.mathml_utils import (
+    _check_for_invalid_symbols,
+    astnode_to_sympy,
     formula_to_astnode,
     formula_to_mathml_str,
     sympy_to_astnode,
-    astnode_to_sympy,
-    _check_for_invalid_symbols,
 )
 
 

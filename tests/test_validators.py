@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import pytest
 import libsbml
+import pytest
 
 from ode2sbml.validators.sbml_validator import (
     SBMLValidationError,
     validate_sbml_doc,
-    validate_sbml_string,
     validate_sbml_file,
+    validate_sbml_string,
 )
 
 # Proper L3V2 SBML with full namespace declaration

@@ -7,22 +7,22 @@ from __future__ import annotations
 import math
 import os
 import warnings
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import pandas as pd
 import petab.v1 as petab
 
-from ..model import ODEModel
 from ..converters.sbml_writer import write_sbml
+from ..model import ODEModel
 
 
 def write_petab(
     ir: ODEModel,
     outdir: str,
-    observables: Optional[Dict[str, Dict[str, Any]]] = None,
-    measurements: Optional[List[Dict[str, Any]]] = None,
-    conditions: Optional[List[Dict[str, Any]]] = None,
-    parameter_options: Optional[Dict[str, Dict[str, Any]]] = None,
+    observables: dict[str, dict[str, Any]] | None = None,
+    measurements: list[dict[str, Any]] | None = None,
+    conditions: list[dict[str, Any]] | None = None,
+    parameter_options: dict[str, dict[str, Any]] | None = None,
 ) -> str:
     """
     Generate a PEtab bundle from an :class:`~ode2sbml.model.ODEModel`.
@@ -65,7 +65,7 @@ def write_petab(
     #    it tries to set 'parameterId' as the index and raises KeyError when
     #    the column does not exist.  Skip entirely when there are no parameters
     #    and pass parameter_file=None to create_problem_yaml below.
-    parameters_file: Optional[str] = None
+    parameters_file: str | None = None
     param_rows = [
         _parameter_row(p.id, p.value, (parameter_options or {}).get(p.id, {}))
         for p in ir.parameters
@@ -163,7 +163,7 @@ def write_petab(
 _SCALES = {"lin": petab.LIN, "log": petab.LOG, "log10": petab.LOG10}
 
 
-def _parameter_row(pid: str, value: float, opts: Dict[str, Any]) -> Dict[str, Any]:
+def _parameter_row(pid: str, value: float, opts: dict[str, Any]) -> dict[str, Any]:
     """One PEtab parameter-table row; fixes D6 (scale and bounds follow the value)."""
     unknown = set(opts) - {"scale", "lower", "upper", "estimate"}
     if unknown:

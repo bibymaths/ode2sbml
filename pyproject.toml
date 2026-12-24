@@ -10,7 +10,7 @@ readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.10"
 authors = [
-    {name = "Abhinav Mishra", email = "mishraabhinav36@gmail.com", url = "https://bibymaths.github.io"},
+    {name = "Abhinav Mishra", email = "mishraabhinav36@gmail.com"},
 ]
 keywords = ["SBML", "ODE", "systems biology", "PEtab", "model conversion"]
 classifiers = [
@@ -53,6 +53,15 @@ include = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["ode2sbml"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+extend-exclude = ["docs/reference/spec"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+ignore = ["B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

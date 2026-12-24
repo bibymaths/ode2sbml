@@ -6,6 +6,7 @@ import tempfile
 import libsbml
 
 import ode2sbml
+from ode2sbml.converters.sbml_writer import model_to_sbml_doc, model_to_sbml_string
 from ode2sbml.model import (
     AssignmentRule,
     Compartment,
@@ -15,7 +16,6 @@ from ode2sbml.model import (
     RateRule,
     Species,
 )
-from ode2sbml.converters.sbml_writer import model_to_sbml_doc, model_to_sbml_string
 from ode2sbml.validators.sbml_validator import validate_sbml_string
 
 
@@ -32,7 +32,7 @@ def _sir_model() -> ODEModel:
 
 
 def _lorenz_model() -> ODEModel:
-    from tests.fixtures.lorenz import odes, params, inits
+    from tests.fixtures.lorenz import inits, odes, params
 
     return ode2sbml.from_sympy(
         odes, params, inits, model_id="lorenz", model_name="Lorenz"

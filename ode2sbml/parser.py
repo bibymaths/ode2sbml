@@ -13,12 +13,12 @@ import ast
 import inspect
 import re
 import textwrap
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 import sympy as sp
 
 from .converters.mathml_utils import parse_formula, sympy_to_formula
-
 from .model import (
     AssignmentRule,
     Compartment,
@@ -28,7 +28,6 @@ from .model import (
     RateRule,
     Species,
 )
-
 
 # ---------------------------------------------------------------------------
 # Convention A: scipy-style function
@@ -43,8 +42,8 @@ class _ODEFunctionVisitor(ast.NodeVisitor):
     """
 
     def __init__(self) -> None:
-        self.assignments: Dict[str, str] = {}
-        self.return_names: List[str] = []
+        self.assignments: dict[str, str] = {}
+        self.return_names: list[str] = []
 
     def visit_Assign(self, node: ast.Assign) -> None:  # noqa: N802
         if len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -72,11 +71,11 @@ class _ODEFunctionVisitor(ast.NodeVisitor):
 
 def from_function(
     func: Callable,
-    state_vars: List[str],
-    param_names: List[str],
-    initial_conditions: Dict[str, float],
-    parameter_values: Dict[str, float],
-    parameter_units: Optional[Dict[str, str]] = None,
+    state_vars: list[str],
+    param_names: list[str],
+    initial_conditions: dict[str, float],
+    parameter_values: dict[str, float],
+    parameter_units: dict[str, str] | None = None,
     compartment: str = "cell",
     compartment_size: float = 1.0,
     model_id: str = "model",
@@ -114,7 +113,7 @@ def from_function(
         return expr
 
     # Build substituted assignment map
-    assignments: Dict[str, str] = {}
+    assignments: dict[str, str] = {}
     for name, expr in visitor.assignments.items():
         assignments[name] = _sub(expr)
 
@@ -122,10 +121,10 @@ def from_function(
     # Heuristic: the returned variable names are the derivatives
     deriv_names = visitor.return_names or [f"d{sv}" for sv in state_vars]
 
-    rate_rules: List[RateRule] = []
-    assignment_rules: List[AssignmentRule] = []
+    rate_rules: list[RateRule] = []
+    assignment_rules: list[AssignmentRule] = []
 
-    for sv, dname in zip(state_vars, deriv_names):
+    for sv, dname in zip(state_vars, deriv_names, strict=False):
         if dname in assignments:
             formula = assignments.pop(dname)
             # Try to simplify with sympy
@@ -191,7 +190,7 @@ def from_function(
 
 
 def from_dict(
-    model_dict: Dict[str, Any],
+    model_dict: dict[str, Any],
     model_id: str = "model",
     model_name: str = "ODE Model",
     notes: str = "",
@@ -207,14 +206,14 @@ def from_dict(
       - ``assignment_rules``: {name: formula_string}  (optional)
       - ``events``: list of {trigger, assignments, delay}  (optional)
     """
-    species_raw: Dict[str, Any] = dict(
+    species_raw: dict[str, Any] = dict(
         model_dict.get("species", model_dict.get("initial_conditions", {}))
     )
-    param_vals: Dict[str, float] = model_dict.get("parameters", {})
-    odes: Dict[str, str] = model_dict.get("odes", {})
-    comps_raw: Dict[str, float] = model_dict.get("compartments", {"cell": 1.0})
-    ar_raw: Dict[str, str] = model_dict.get("assignment_rules", {})
-    ev_raw: List[Dict] = model_dict.get("events", [])
+    param_vals: dict[str, float] = model_dict.get("parameters", {})
+    odes: dict[str, str] = model_dict.get("odes", {})
+    comps_raw: dict[str, float] = model_dict.get("compartments", {"cell": 1.0})
+    ar_raw: dict[str, str] = model_dict.get("assignment_rules", {})
+    ev_raw: list[dict] = model_dict.get("events", [])
 
     # Every ODE state is a species (0.1.x accepted odes without a species entry).
     for sid in odes:
@@ -237,7 +236,7 @@ def from_dict(
             species_list.append(
                 Species(id=sid, compartment=default_comp, initial_amount=spec)
             )
-    _punits: Dict[str, str] = model_dict.get("parameter_units", {})
+    _punits: dict[str, str] = model_dict.get("parameter_units", {})
     param_list = [
         Parameter(id=pid, value=pv, units=_punits.get(pid, "dimensionless"))
         for pid, pv in param_vals.items()
@@ -284,17 +283,17 @@ def from_dict(
 
 
 def from_sympy(
-    odes: Dict[sp.Symbol, sp.Expr],
-    params: Dict[sp.Symbol, float],
-    inits: Dict[sp.Symbol, float],
+    odes: dict[sp.Symbol, sp.Expr],
+    params: dict[sp.Symbol, float],
+    inits: dict[sp.Symbol, float],
     compartment: str = "cell",
     compartment_size: float = 1.0,
-    species_units: Optional[Dict[str, str]] = None,
-    parameter_units: Optional[Dict[str, str]] = None,
+    species_units: dict[str, str] | None = None,
+    parameter_units: dict[str, str] | None = None,
     model_id: str = "model",
     model_name: str = "ODE Model",
-    assignment_rules: Optional[Dict[sp.Symbol, sp.Expr]] = None,
-    events: Optional[List[EventTrigger]] = None,
+    assignment_rules: dict[sp.Symbol, sp.Expr] | None = None,
+    events: list[EventTrigger] | None = None,
     notes: str = "",
 ) -> ODEModel:
     """
@@ -335,7 +334,7 @@ def from_sympy(
     rate_rules = [
         RateRule(variable=str(sym), formula=_expr_to_formula(expr)) for sym, expr in odes.items()
     ]
-    ar_list: List[AssignmentRule] = []
+    ar_list: list[AssignmentRule] = []
     if assignment_rules:
         ar_list = [
             AssignmentRule(variable=str(sym), formula=_expr_to_formula(expr))
@@ -362,8 +361,8 @@ def from_sympy(
 
 def _simplify_formula(
     formula: str,
-    state_vars: List[str],
-    param_names: List[str],
+    state_vars: list[str],
+    param_names: list[str],
 ) -> str:
     """
     Check that *formula* parses and return it unchanged.

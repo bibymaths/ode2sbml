@@ -33,7 +33,7 @@ def _autodetect_and_convert(filepath: str, output: str, fmt: str) -> None:
       2. Module-level SymPy dict named ``odes`` → Convention C
       3. Module-level function named ``model`` or ``ode`` → Convention A
     """
-    from ode2sbml import from_dict, from_function, from_sympy, to_sbml, to_petab
+    from ode2sbml import from_dict, from_function, from_sympy, to_petab, to_sbml
 
     mod = _load_module_from_file(filepath)
     stem = Path(filepath).stem
@@ -41,14 +41,14 @@ def _autodetect_and_convert(filepath: str, output: str, fmt: str) -> None:
     ir = None
 
     # Convention B: dict model
-    if hasattr(mod, "model") and isinstance(getattr(mod, "model"), dict):
+    if hasattr(mod, "model") and isinstance(mod.model, dict):
         model_dict = mod.model
         if "odes" in model_dict:
             console.print("[cyan]Detected Convention B (dict-of-formulas)[/cyan]")
             ir = from_dict(model_dict)
 
     # Convention C: SymPy odes dict
-    if ir is None and hasattr(mod, "odes") and isinstance(getattr(mod, "odes"), dict):
+    if ir is None and hasattr(mod, "odes") and isinstance(mod.odes, dict):
         import sympy as sp
 
         odes = mod.odes

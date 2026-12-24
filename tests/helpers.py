@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import List, Tuple
-
 import libsbml
 
 _ALL_CATEGORIES = (
@@ -17,7 +15,7 @@ _ALL_CATEGORIES = (
 )
 
 
-def sbml_issues(doc: libsbml.SBMLDocument) -> List[Tuple[int, str, str]]:
+def sbml_issues(doc: libsbml.SBMLDocument) -> list[tuple[int, str, str]]:
     """Run every libsbml consistency category; return (rule id, severity, message)."""
     for cat in _ALL_CATEGORIES:
         doc.setConsistencyChecks(cat, True)
@@ -29,7 +27,7 @@ def sbml_issues(doc: libsbml.SBMLDocument) -> List[Tuple[int, str, str]]:
     return out
 
 
-def sbml_errors(doc: libsbml.SBMLDocument) -> List[Tuple[int, str]]:
+def sbml_errors(doc: libsbml.SBMLDocument) -> list[tuple[int, str]]:
     """Errors and fatals only (all categories, units included)."""
     return [
         (rid, msg[:300])
@@ -38,6 +36,6 @@ def sbml_errors(doc: libsbml.SBMLDocument) -> List[Tuple[int, str]]:
     ]
 
 
-def rule_ids(doc: libsbml.SBMLDocument) -> List[int]:
+def rule_ids(doc: libsbml.SBMLDocument) -> list[int]:
     """All rule ids reported by libsbml (any severity)."""
     return [rid for rid, _, _ in sbml_issues(doc)]

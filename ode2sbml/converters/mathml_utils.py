@@ -39,7 +39,7 @@ those of its context, so none are invented (see decision DEC-006).
 from __future__ import annotations
 
 import re
-from typing import Dict, Iterable, Optional, Sequence, Set, Tuple
+from collections.abc import Iterable, Sequence
 
 import libsbml
 import sympy as sp
@@ -54,7 +54,7 @@ from sympy.printing.str import StrPrinter
 # Symbols that are not valid in SBML math
 _INVALID_PREFIXES = ("np.", "numpy.", "math.", "scipy.")
 
-DEFAULT_TIME_SYMBOLS: Tuple[str, ...] = ("t", "time")
+DEFAULT_TIME_SYMBOLS: tuple[str, ...] = ("t", "time")
 DEFAULT_AVOGADRO_SYMBOL = "avogadro"
 
 URL_TIME = "http://www.sbml.org/sbml/symbols/time"
@@ -86,7 +86,7 @@ class units(sp.Function):  # noqa: N801 - formula syntax
     nargs = 2
 
 
-_BUILTIN_CALLS: Dict[str, object] = {
+_BUILTIN_CALLS: dict[str, object] = {
     # name in formula -> SymPy callable
     "delay": _DELAY,
     "rateOf": _RATE_OF,
@@ -106,7 +106,7 @@ _BUILTIN_CALLS: Dict[str, object] = {
     "piecewise": None,  # handled by _piecewise_l3 below
 }
 
-_CONSTANTS: Dict[str, object] = {
+_CONSTANTS: dict[str, object] = {
     "pi": sp.pi,
     "oo": sp.oo,
     "inf": sp.oo,
@@ -149,7 +149,7 @@ def parse_formula(
     formula: str,
     *,
     time_symbols: Iterable[str] = DEFAULT_TIME_SYMBOLS,
-    avogadro_symbol: Optional[str] = DEFAULT_AVOGADRO_SYMBOL,
+    avogadro_symbol: str | None = DEFAULT_AVOGADRO_SYMBOL,
     component_ids: Iterable[str] = (),
     function_ids: Iterable[str] = (),
 ) -> sp.Basic:
@@ -170,7 +170,7 @@ def parse_formula(
     identifiers = set(_IDENT_RE.findall(formula))
     calls = set(_CALL_RE.findall(formula))
 
-    local: Dict[str, object] = {}
+    local: dict[str, object] = {}
     for name in identifiers - calls:
         if name in component_ids:
             local[name] = sp.Symbol(name)
@@ -216,7 +216,7 @@ _MATHML_FUNCS = (
 )
 
 
-def formula_symbols(expr: sp.Basic) -> Tuple[Set[str], Dict[str, int], Set[str]]:
+def formula_symbols(expr: sp.Basic) -> tuple[set[str], dict[str, int], set[str]]:
     """
     Return ``(symbol names, {called function name: arity}, csymbol kinds)``.
 
@@ -224,9 +224,9 @@ def formula_symbols(expr: sp.Basic) -> Tuple[Set[str], Dict[str, int], Set[str]]
     The unit argument of ``units(v, u)`` is a UnitSId, not a model symbol, and is
     not reported.
     """
-    names: Set[str] = set()
-    calls: Dict[str, int] = {}
-    csyms: Set[str] = set()
+    names: set[str] = set()
+    calls: dict[str, int] = {}
+    csyms: set[str] = set()
 
     def walk(e):
         if isinstance(e, CSymbol):
@@ -256,9 +256,9 @@ def formula_symbols(expr: sp.Basic) -> Tuple[Set[str], Dict[str, int], Set[str]]
     return names, calls, csyms
 
 
-def units_in_formula(expr: sp.Basic) -> Set[str]:
+def units_in_formula(expr: sp.Basic) -> set[str]:
     """Unit ids used by ``units(v, u)`` literals in *expr*."""
-    out: Set[str] = set()
+    out: set[str] = set()
     for node in sp.preorder_traversal(expr):
         if isinstance(node, units):
             out.add(str(node.args[1]))
@@ -430,7 +430,7 @@ def formula_to_astnode(
     formula: str,
     *,
     time_symbols: Sequence[str] = DEFAULT_TIME_SYMBOLS,
-    avogadro_symbol: Optional[str] = DEFAULT_AVOGADRO_SYMBOL,
+    avogadro_symbol: str | None = DEFAULT_AVOGADRO_SYMBOL,
     component_ids: Iterable[str] = (),
     function_ids: Iterable[str] = (),
 ) -> libsbml.ASTNode:
@@ -457,7 +457,7 @@ def formula_to_astnode(
 
 def lambda_to_astnode(
     arguments: Sequence[str],
-    body: Optional[str],
+    body: str | None,
     *,
     function_ids: Iterable[str] = (),
 ) -> libsbml.ASTNode:

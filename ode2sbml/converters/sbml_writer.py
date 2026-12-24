@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import os
 import xml.sax.saxutils as _saxutils
-from typing import Iterable, Optional, Set
+from collections.abc import Iterable
 
 import libsbml
 
 from ..model import (
-    LEGACY_UNITS,
     BASE_UNITS,
+    LEGACY_UNITS,
     AlgebraicRule,
     AssignmentRule,
     Compartment,
@@ -58,10 +58,10 @@ class _Ctx:
         self.ir = ir
         self.math_ids = ir._math_ids()
         self.function_ids = ir.function_ids()
-        self.used_metaids: Set[str] = {o.metaid for o in ir._all_sbase() if o.metaid}
+        self.used_metaids: set[str] = {o.metaid for o in ir._all_sbase() if o.metaid}
         self._meta_counter = 0
 
-    def math(self, formula: Optional[str], what: str, extra: Iterable[str] = ()) -> Optional[libsbml.ASTNode]:
+    def math(self, formula: str | None, what: str, extra: Iterable[str] = ()) -> libsbml.ASTNode | None:
         if formula is None:
             return None
         try:
@@ -75,7 +75,7 @@ class _Ctx:
         except Exception as exc:
             raise SBMLWriteError(f"Cannot convert {what} '{formula}': {exc}") from exc
 
-    def new_metaid(self, hint: Optional[str]) -> str:
+    def new_metaid(self, hint: str | None) -> str:
         base = f"meta_{hint}" if hint else "meta"
         cand = base
         while cand in self.used_metaids:
@@ -85,7 +85,7 @@ class _Ctx:
         return cand
 
 
-def _set_math(obj, node: Optional[libsbml.ASTNode], what: str) -> None:
+def _set_math(obj, node: libsbml.ASTNode | None, what: str) -> None:
     if node is not None:
         _check(obj.setMath(node), f"setMath for {what}")
 
@@ -108,13 +108,13 @@ def _xhtml(content: str, wrapper: str) -> str:
     return f'<{wrapper}><body xmlns="{XHTML_NS}"><p>{escaped}</p></body></{wrapper}>'
 
 
-def _set_notes(sbml_obj: libsbml.SBase, notes_text: Optional[str]) -> None:
+def _set_notes(sbml_obj: libsbml.SBase, notes_text: str | None) -> None:
     if not notes_text:
         return
     _check(sbml_obj.setNotes(_xhtml(notes_text, "notes")), "setNotes")
 
 
-def _set_sbase(sobj: libsbml.SBase, ir_obj: SBase, ctx: _Ctx, hint: Optional[str] = None) -> None:
+def _set_sbase(sobj: libsbml.SBase, ir_obj: SBase, ctx: _Ctx, hint: str | None = None) -> None:
     if ir_obj.name is not None:
         _check(sobj.setName(ir_obj.name), "setName")
     metaid = ir_obj.metaid
@@ -148,7 +148,7 @@ def _set_sbase(sobj: libsbml.SBase, ir_obj: SBase, ctx: _Ctx, hint: Optional[str
 # ---------------------------------------------------------------------------
 
 
-def _used_units(ir: ODEModel) -> Set[str]:
+def _used_units(ir: ODEModel) -> set[str]:
     used = {u for _, u in ir._unit_refs() if u is not None}
     for _, formula, _extra in ir.iter_formulas():
         if formula:

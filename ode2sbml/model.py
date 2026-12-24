@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import re
 import warnings
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Union
+from collections.abc import Iterable
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
@@ -37,7 +38,7 @@ BASE_UNITS = frozenset(
 )
 
 #: Unit ids defined implicitly by ode2sbml 0.1.x; still accepted and declared on use.
-LEGACY_UNITS: Dict[str, List[Tuple[str, float, int, float]]] = {
+LEGACY_UNITS: dict[str, list[tuple[str, float, int, float]]] = {
     # id: [(kind, exponent, scale, multiplier), ...]
     "time": [("second", 1, 0, 1.0)],
     "substance": [("mole", 1, 0, 1.0)],
@@ -69,7 +70,7 @@ def _validate_sbml_id(v: str, field_name: str = "id") -> str:
     return v
 
 
-def _opt_sid(v: Optional[str], what: str) -> Optional[str]:
+def _opt_sid(v: str | None, what: str) -> str | None:
     return None if v is None else _validate_sbml_id(v, what)
 
 
@@ -84,7 +85,7 @@ class CVTerm(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     qualifier: str  # e.g. "BQB_IS", "BQM_IS_DESCRIBED_BY" (also "bqbiol:is", "bqmodel:is")
-    resources: List[str]
+    resources: list[str]
 
     @field_validator("qualifier")
     @classmethod
@@ -99,7 +100,7 @@ class CVTerm(BaseModel):
 
     @field_validator("resources")
     @classmethod
-    def _resources(cls, v: List[str]) -> List[str]:
+    def _resources(cls, v: list[str]) -> list[str]:
         if not v:
             raise ValueError("a CVTerm needs at least one resource URI")
         return v
@@ -110,23 +111,23 @@ class SBase(BaseModel):
 
     model_config = ConfigDict(extra="forbid", validate_assignment=False)
 
-    name: Optional[str] = None
-    metaid: Optional[str] = None
-    sbo_term: Optional[str] = None
-    notes: Optional[str] = None  # plain text or XHTML (spec §3.2.5)
-    annotations: List[CVTerm] = Field(default_factory=list)  # MIRIAM RDF (spec §6)
-    annotation_xml: Optional[str] = None  # other annotation content, kept verbatim
+    name: str | None = None
+    metaid: str | None = None
+    sbo_term: str | None = None
+    notes: str | None = None  # plain text or XHTML (spec §3.2.5)
+    annotations: list[CVTerm] = Field(default_factory=list)  # MIRIAM RDF (spec §6)
+    annotation_xml: str | None = None  # other annotation content, kept verbatim
 
     @field_validator("metaid")
     @classmethod
-    def _metaid(cls, v: Optional[str]) -> Optional[str]:
+    def _metaid(cls, v: str | None) -> str | None:
         if v is not None and not _XML_ID_RE.match(v):
             raise ValueError(f"metaid '{v}' is not a valid XML ID (rule 10309)")
         return v
 
     @field_validator("sbo_term", mode="before")
     @classmethod
-    def _sbo(cls, v: Any) -> Optional[str]:
+    def _sbo(cls, v: Any) -> str | None:
         if v is None:
             return None
         if isinstance(v, int):
@@ -137,7 +138,7 @@ class SBase(BaseModel):
 
     @field_validator("notes", mode="before")
     @classmethod
-    def _notes(cls, v: Any) -> Optional[str]:
+    def _notes(cls, v: Any) -> str | None:
         return v or None
 
 
@@ -166,7 +167,7 @@ class UnitDefinition(SBase):
     """A named unit (UnitSId namespace, spec §4.4.1)."""
 
     id: str
-    units: List[Unit] = Field(default_factory=list)
+    units: list[Unit] = Field(default_factory=list)
 
     @field_validator("id")
     @classmethod
@@ -185,10 +186,10 @@ class UnitDefinition(SBase):
 class Creator(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    family_name: Optional[str] = None
-    given_name: Optional[str] = None
-    email: Optional[str] = None
-    organisation: Optional[str] = None
+    family_name: str | None = None
+    given_name: str | None = None
+    email: str | None = None
+    organisation: str | None = None
 
 
 _W3CDTF_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$")
@@ -199,20 +200,20 @@ class ModelHistory(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    creators: List[Creator] = Field(default_factory=list)
-    created: Optional[str] = None
-    modified: List[str] = Field(default_factory=list)
+    creators: list[Creator] = Field(default_factory=list)
+    created: str | None = None
+    modified: list[str] = Field(default_factory=list)
 
     @field_validator("created")
     @classmethod
-    def _created(cls, v: Optional[str]) -> Optional[str]:
+    def _created(cls, v: str | None) -> str | None:
         if v is not None and not _W3CDTF_RE.match(v):
             raise ValueError(f"created date '{v}' is not W3CDTF (YYYY-MM-DDThh:mm:ssZ)")
         return v
 
     @field_validator("modified")
     @classmethod
-    def _modified(cls, v: List[str]) -> List[str]:
+    def _modified(cls, v: list[str]) -> list[str]:
         for d in v:
             if not _W3CDTF_RE.match(d):
                 raise ValueError(f"modified date '{d}' is not W3CDTF")
@@ -228,8 +229,8 @@ class FunctionDefinition(SBase):
     """``id = lambda(arguments..., formula)``. The body may only use its arguments."""
 
     id: str
-    arguments: List[str] = Field(default_factory=list)
-    formula: Optional[str] = None
+    arguments: list[str] = Field(default_factory=list)
+    formula: str | None = None
 
     @field_validator("id")
     @classmethod
@@ -238,7 +239,7 @@ class FunctionDefinition(SBase):
 
     @field_validator("arguments")
     @classmethod
-    def _args(cls, v: List[str]) -> List[str]:
+    def _args(cls, v: list[str]) -> list[str]:
         for a in v:
             _validate_sbml_id(a, "FunctionDefinition argument")
         if len(set(v)) != len(v):
@@ -255,9 +256,9 @@ class Compartment(SBase):
     """A compartment."""
 
     id: str
-    spatial_dimensions: Optional[float] = 3.0
-    size: Optional[float] = 1.0
-    units: Optional[str] = "litre"
+    spatial_dimensions: float | None = 3.0
+    size: float | None = 1.0
+    units: str | None = "litre"
     constant: bool = True
 
     @model_validator(mode="before")
@@ -293,13 +294,13 @@ class Species(SBase):
 
     id: str
     compartment: str
-    initial_amount: Optional[float] = None
-    initial_concentration: Optional[float] = None
-    units: Optional[str] = "mole"  # SBML substanceUnits
+    initial_amount: float | None = None
+    initial_concentration: float | None = None
+    units: str | None = "mole"  # SBML substanceUnits
     has_only_substance_units: bool = True
     boundary_condition: bool = False
     constant: bool = False
-    conversion_factor: Optional[str] = None
+    conversion_factor: str | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -326,7 +327,7 @@ class Species(SBase):
         return _validate_sbml_id(v, "Species id")
 
     @model_validator(mode="after")
-    def _exclusive(self) -> "Species":
+    def _exclusive(self) -> Species:
         if self.initial_amount is not None and self.initial_concentration is not None:
             raise ValueError(
                 f"Species '{self.id}': initial_amount and initial_concentration are "
@@ -335,12 +336,12 @@ class Species(SBase):
         return self
 
     @property
-    def initial_value(self) -> Optional[float]:
+    def initial_value(self) -> float | None:
         """0.1.x alias of :attr:`initial_amount`."""
         return self.initial_amount
 
     @initial_value.setter
-    def initial_value(self, v: Optional[float]) -> None:
+    def initial_value(self, v: float | None) -> None:
         self.initial_amount = v
 
 
@@ -353,8 +354,8 @@ class Parameter(SBase):
     """A global parameter."""
 
     id: str
-    value: Optional[float] = None
-    units: Optional[str] = "dimensionless"
+    value: float | None = None
+    units: str | None = "dimensionless"
     constant: bool = True
 
     @field_validator("id")
@@ -371,9 +372,9 @@ class Parameter(SBase):
 class InitialAssignment(SBase):
     """``symbol = formula`` at t = 0 (spec §4.8)."""
 
-    id: Optional[str] = None
+    id: str | None = None
     symbol: str
-    formula: Optional[str] = None
+    formula: str | None = None
 
     @field_validator("id")
     @classmethod
@@ -384,9 +385,9 @@ class InitialAssignment(SBase):
 class RateRule(SBase):
     """``d(variable)/dt = formula`` (spec §4.9.4)."""
 
-    id: Optional[str] = None
+    id: str | None = None
     variable: str
-    formula: Optional[str]
+    formula: str | None
 
     @field_validator("id")
     @classmethod
@@ -397,9 +398,9 @@ class RateRule(SBase):
 class AssignmentRule(SBase):
     """``variable = formula`` at all times (spec §4.9.3)."""
 
-    id: Optional[str] = None
+    id: str | None = None
     variable: str
-    formula: Optional[str]
+    formula: str | None
 
     @field_validator("id")
     @classmethod
@@ -410,8 +411,8 @@ class AssignmentRule(SBase):
 class AlgebraicRule(SBase):
     """``0 = formula`` (spec §4.9.2)."""
 
-    id: Optional[str] = None
-    formula: Optional[str]
+    id: str | None = None
+    formula: str | None
 
     @field_validator("id")
     @classmethod
@@ -422,9 +423,9 @@ class AlgebraicRule(SBase):
 class Constraint(SBase):
     """A boolean condition that should hold during simulation (spec §4.10)."""
 
-    id: Optional[str] = None
-    formula: Optional[str] = None
-    message: Optional[str] = None  # plain text or XHTML
+    id: str | None = None
+    formula: str | None = None
+    message: str | None = None  # plain text or XHTML
 
     @field_validator("id")
     @classmethod
@@ -440,9 +441,9 @@ class Constraint(SBase):
 class SpeciesReference(SBase):
     """Reactant or product. ``id`` (if set) denotes the stoichiometry in formulas."""
 
-    id: Optional[str] = None
+    id: str | None = None
     species: str
-    stoichiometry: Optional[float] = None
+    stoichiometry: float | None = None
     constant: bool = True
 
     @field_validator("id")
@@ -452,7 +453,7 @@ class SpeciesReference(SBase):
 
 
 class ModifierSpeciesReference(SBase):
-    id: Optional[str] = None
+    id: str | None = None
     species: str
 
     @field_validator("id")
@@ -465,8 +466,8 @@ class LocalParameter(SBase):
     """A parameter scoped to one KineticLaw; shadows global ids (spec §4.11.6)."""
 
     id: str
-    value: Optional[float] = None
-    units: Optional[str] = None
+    value: float | None = None
+    units: str | None = None
 
     @field_validator("id")
     @classmethod
@@ -477,18 +478,18 @@ class LocalParameter(SBase):
 class KineticLaw(SBase):
     """Reaction rate in extent/time (spec §4.11.5)."""
 
-    formula: Optional[str] = None
-    local_parameters: List[LocalParameter] = Field(default_factory=list)
+    formula: str | None = None
+    local_parameters: list[LocalParameter] = Field(default_factory=list)
 
 
 class Reaction(SBase):
     id: str
     reversible: bool = False
-    compartment: Optional[str] = None
-    reactants: List[SpeciesReference] = Field(default_factory=list)
-    products: List[SpeciesReference] = Field(default_factory=list)
-    modifiers: List[ModifierSpeciesReference] = Field(default_factory=list)
-    kinetic_law: Optional[KineticLaw] = None
+    compartment: str | None = None
+    reactants: list[SpeciesReference] = Field(default_factory=list)
+    products: list[SpeciesReference] = Field(default_factory=list)
+    modifiers: list[ModifierSpeciesReference] = Field(default_factory=list)
+    kinetic_law: KineticLaw | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -528,23 +529,23 @@ class Trigger(SBase):
     """Event trigger. Defaults ``initial_value=False``, ``persistent=True`` are the
     values 0.1.x hard-coded (DEC-004); the spec makes both required."""
 
-    formula: Optional[str] = None
+    formula: str | None = None
     initial_value: bool = False
     persistent: bool = True
 
 
 class Delay(SBase):
-    formula: Optional[str] = None
+    formula: str | None = None
 
 
 class Priority(SBase):
-    formula: Optional[str] = None
+    formula: str | None = None
 
 
 class EventAssignment(SBase):
-    id: Optional[str] = None
+    id: str | None = None
     variable: str
-    formula: Optional[str] = None
+    formula: str | None = None
 
     @field_validator("id")
     @classmethod
@@ -571,12 +572,12 @@ class Event(SBase):
     numbers or strings, and ``assignments`` a ``{variable: formula}`` dict.
     """
 
-    id: Optional[str] = None
+    id: str | None = None
     use_values_from_trigger_time: bool = True
-    trigger: Optional[Trigger] = None
-    priority: Optional[Priority] = None
-    delay: Optional[Delay] = None
-    assignments: List[EventAssignment] = Field(default_factory=list)
+    trigger: Trigger | None = None
+    priority: Priority | None = None
+    delay: Delay | None = None
+    assignments: list[EventAssignment] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -609,10 +610,10 @@ class Event(SBase):
         return _opt_sid(v, "Event id")
 
     @property
-    def trigger_formula(self) -> Optional[str]:
+    def trigger_formula(self) -> str | None:
         return self.trigger.formula if self.trigger else None
 
-    def assignment_dict(self) -> Dict[str, Optional[str]]:
+    def assignment_dict(self) -> dict[str, str | None]:
         return {a.variable: a.formula for a in self.assignments}
 
 
@@ -628,16 +629,16 @@ class EventTrigger(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     trigger_formula: str
-    assignments: Dict[str, str]
-    delay: Union[float, str] = 0.0
-    id: Optional[str] = None
-    priority: Optional[Union[float, str]] = None
+    assignments: dict[str, str]
+    delay: float | str = 0.0
+    id: str | None = None
+    priority: float | str | None = None
     persistent: bool = True
     initial_value: bool = False
     use_values_from_trigger_time: bool = True
 
-    def to_event_dict(self) -> Dict[str, Any]:
-        d: Dict[str, Any] = {
+    def to_event_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {
             "id": self.id,
             "trigger": {
                 "formula": self.trigger_formula,
@@ -677,32 +678,32 @@ class ODEModel(SBase):
     """
 
     schema_version: str = SCHEMA_VERSION
-    id: Optional[str] = None
-    name: Optional[str] = None
-    function_definitions: List[FunctionDefinition] = Field(default_factory=list)
-    unit_definitions: List[UnitDefinition] = Field(default_factory=list)
-    compartments: List[Compartment] = Field(default_factory=list)
-    species: List[Species] = Field(default_factory=list)
-    parameters: List[Parameter] = Field(default_factory=list)
-    initial_assignments: List[InitialAssignment] = Field(default_factory=list)
-    rate_rules: List[RateRule] = Field(default_factory=list)
-    assignment_rules: List[AssignmentRule] = Field(default_factory=list)
-    algebraic_rules: List[AlgebraicRule] = Field(default_factory=list)
-    constraints: List[Constraint] = Field(default_factory=list)
-    reactions: List[Reaction] = Field(default_factory=list)
-    events: List[Event] = Field(default_factory=list)
-    time_units: Optional[str] = "second"
-    substance_units: Optional[str] = "mole"
-    volume_units: Optional[str] = "litre"
-    area_units: Optional[str] = None
-    length_units: Optional[str] = "metre"
-    extent_units: Optional[str] = "mole"
-    conversion_factor: Optional[str] = None
-    history: Optional[ModelHistory] = None
+    id: str | None = None
+    name: str | None = None
+    function_definitions: list[FunctionDefinition] = Field(default_factory=list)
+    unit_definitions: list[UnitDefinition] = Field(default_factory=list)
+    compartments: list[Compartment] = Field(default_factory=list)
+    species: list[Species] = Field(default_factory=list)
+    parameters: list[Parameter] = Field(default_factory=list)
+    initial_assignments: list[InitialAssignment] = Field(default_factory=list)
+    rate_rules: list[RateRule] = Field(default_factory=list)
+    assignment_rules: list[AssignmentRule] = Field(default_factory=list)
+    algebraic_rules: list[AlgebraicRule] = Field(default_factory=list)
+    constraints: list[Constraint] = Field(default_factory=list)
+    reactions: list[Reaction] = Field(default_factory=list)
+    events: list[Event] = Field(default_factory=list)
+    time_units: str | None = "second"
+    substance_units: str | None = "mole"
+    volume_units: str | None = "litre"
+    area_units: str | None = None
+    length_units: str | None = "metre"
+    extent_units: str | None = "mole"
+    conversion_factor: str | None = None
+    history: ModelHistory | None = None
     #: Names that denote the time csymbol in formulas (spec §3.4.6).
-    time_symbols: List[str] = Field(default_factory=lambda: ["t", "time"])
+    time_symbols: list[str] = Field(default_factory=lambda: ["t", "time"])
     #: Name that denotes the avogadro csymbol in formulas (``None`` to disable).
-    avogadro_symbol: Optional[str] = "avogadro"
+    avogadro_symbol: str | None = "avogadro"
 
     # -- construction --------------------------------------------------------
 
@@ -729,7 +730,7 @@ class ODEModel(SBase):
         self._normalise_and_validate()
 
     @classmethod
-    def model_validate(cls, obj: Any, **kwargs: Any) -> "ODEModel":  # type: ignore[override]
+    def model_validate(cls, obj: Any, **kwargs: Any) -> ODEModel:  # type: ignore[override]
         if isinstance(obj, dict):
             obj = dict(obj)
             if "schema_version" not in obj:
@@ -738,21 +739,21 @@ class ODEModel(SBase):
         return super().model_validate(obj, **kwargs)
 
     @classmethod
-    def model_validate_json(cls, json_data: Any, **kwargs: Any) -> "ODEModel":  # type: ignore[override]
+    def model_validate_json(cls, json_data: Any, **kwargs: Any) -> ODEModel:  # type: ignore[override]
         import json
 
         return cls.model_validate(json.loads(json_data))
 
     @field_validator("id")
     @classmethod
-    def validate_id(cls, v: Optional[str]) -> Optional[str]:
+    def validate_id(cls, v: str | None) -> str | None:
         return _opt_sid(v, "Model id")
 
     # -- id tables -----------------------------------------------------------
 
-    def _sid_owners(self) -> List[Tuple[str, str]]:
+    def _sid_owners(self) -> list[tuple[str, str]]:
         """(id, kind) for every SBase id in the single SId namespace (spec §3.3.1)."""
-        out: List[Tuple[str, str]] = []
+        out: list[tuple[str, str]] = []
         add = out.append
         for f in self.function_definitions:
             add((f.id, "function definition"))
@@ -786,10 +787,10 @@ class ODEModel(SBase):
                     add((ea.id, "event assignment"))
         return out
 
-    def _collect_ids(self) -> List[str]:
+    def _collect_ids(self) -> list[str]:
         return [i for i, _ in self._sid_owners()]
 
-    def species_reference_ids(self) -> Set[str]:
+    def species_reference_ids(self) -> set[str]:
         return {
             sr.id
             for r in self.reactions
@@ -797,11 +798,11 @@ class ODEModel(SBase):
             if sr.id
         }
 
-    def _math_ids(self) -> Set[str]:
+    def _math_ids(self) -> set[str]:
         """Ids that may appear as ``ci`` in model formulas (spec §3.4.3)."""
         return self._declared_math_ids() | {ar.variable for ar in self.assignment_rules}
 
-    def _declared_math_ids(self) -> Set[str]:
+    def _declared_math_ids(self) -> set[str]:
         ids = {c.id for c in self.compartments}
         ids |= {s.id for s in self.species}
         ids |= {p.id for p in self.parameters}
@@ -809,10 +810,10 @@ class ODEModel(SBase):
         ids |= self.species_reference_ids()
         return ids
 
-    def function_ids(self) -> Set[str]:
+    def function_ids(self) -> set[str]:
         return {f.id for f in self.function_definitions}
 
-    def unit_ids(self) -> Set[str]:
+    def unit_ids(self) -> set[str]:
         return {u.id for u in self.unit_definitions}
 
     def _find_variable(self, sid: str):
@@ -839,7 +840,7 @@ class ODEModel(SBase):
         self._check_formulas()
 
     def _check_namespaces(self) -> None:
-        seen: Dict[str, str] = {}
+        seen: dict[str, str] = {}
         for sid, kind in self._sid_owners():
             if sid in seen:
                 raise ValueError(
@@ -858,12 +859,12 @@ class ODEModel(SBase):
                 f"'{self.avogadro_symbol}' is a {seen[self.avogadro_symbol]} id but also the "
                 "avogadro symbol; set ODEModel.avogadro_symbol to another name or None."
             )
-        uids: Set[str] = set()
+        uids: set[str] = set()
         for u in self.unit_definitions:
             if u.id in uids:
                 raise ValueError(f"Duplicate UnitDefinition id '{u.id}' (rule 10302)")
             uids.add(u.id)
-        metaids: Set[str] = set()
+        metaids: set[str] = set()
         for obj in self._all_sbase():
             if obj.metaid:
                 if obj.metaid in metaids:
@@ -902,14 +903,14 @@ class ODEModel(SBase):
                     yield sub
             yield from e.assignments
 
-    def implicit_parameter_ids(self) -> List[str]:
+    def implicit_parameter_ids(self) -> list[str]:
         """AssignmentRule targets not declared as any component (0.1.x intermediates).
 
         The writer declares each one as a Parameter with ``constant=False`` and no
         value (fixes D1; spec §4.9.3 p. 62, rule 20901).
         """
         declared = self._declared_math_ids()
-        out: List[str] = []
+        out: list[str] = []
         for ar in self.assignment_rules:
             if ar.variable not in declared and ar.variable not in out:
                 out.append(ar.variable)
@@ -954,7 +955,7 @@ class ODEModel(SBase):
             if u is not None and u not in known_units:
                 raise ValueError(f"{where}: unknown unit '{u}' (rule 10313)")
 
-    def _unit_refs(self) -> Iterable[Tuple[str, Optional[str]]]:
+    def _unit_refs(self) -> Iterable[tuple[str, str | None]]:
         for attr in ("time_units", "substance_units", "volume_units", "area_units",
                      "length_units", "extent_units"):
             yield f"Model.{attr}", getattr(self, attr)
@@ -969,7 +970,7 @@ class ODEModel(SBase):
                 for lp in r.kinetic_law.local_parameters:
                     yield f"LocalParameter '{r.id}.{lp.id}'", lp.units
 
-    def _targets(self) -> List[Tuple[str, str]]:
+    def _targets(self) -> list[tuple[str, str]]:
         """(variable, construct) for every rule / event-assignment target."""
         out = [(r.variable, "rate rule") for r in self.rate_rules]
         out += [(r.variable, "assignment rule") for r in self.assignment_rules]
@@ -978,7 +979,7 @@ class ODEModel(SBase):
         return out
 
     def _check_targets(self) -> None:
-        rule_vars: Dict[str, str] = {}
+        rule_vars: dict[str, str] = {}
         for var, kind in [(r.variable, "rate rule") for r in self.rate_rules] + [
             (r.variable, "assignment rule") for r in self.assignment_rules
         ]:
@@ -987,7 +988,7 @@ class ODEModel(SBase):
                     f"'{var}' is the target of more than one rule (rule 10304)."
                 )
             rule_vars[var] = kind
-        ia_syms: Set[str] = set()
+        ia_syms: set[str] = set()
         for ia in self.initial_assignments:
             if ia.symbol in ia_syms:
                 raise ValueError(f"Two initial assignments for '{ia.symbol}' (rule 20802)")
@@ -1003,7 +1004,7 @@ class ODEModel(SBase):
                     "(rule 20803)."
                 )
         for e in self.events:
-            seen: Set[str] = set()
+            seen: set[str] = set()
             for a in e.assignments:
                 if a.variable in seen:
                     raise ValueError(
@@ -1057,7 +1058,7 @@ class ODEModel(SBase):
 
     # -- formula checks ----------------------------------------------------------
 
-    def iter_formulas(self) -> Iterable[Tuple[str, Optional[str], Set[str]]]:
+    def iter_formulas(self) -> Iterable[tuple[str, str | None, set[str]]]:
         """(location, formula, extra allowed symbols) for every model formula."""
         for x in self.initial_assignments:
             yield f"initial assignment for '{x.symbol}'", x.formula, set()
@@ -1089,7 +1090,7 @@ class ODEModel(SBase):
         known_units = BASE_UNITS | self.unit_ids() | set(LEGACY_UNITS)
         assigned = {t for t, _ in self._targets()}
 
-        def check(where: str, formula: Optional[str], allowed: Set[str], in_lambda=False):
+        def check(where: str, formula: str | None, allowed: set[str], in_lambda=False):
             if formula is None:
                 return
             expr = parse_formula(
@@ -1125,8 +1126,8 @@ class ODEModel(SBase):
                 if u not in known_units:
                     raise ValueError(f"{where}: unknown unit '{u}' in units() (rule 10221).")
             if "rateOf" in csyms:
-                from sbmlmath.cfunction import CFunction  # noqa: F401
                 import sympy as sp
+                from sbmlmath.cfunction import CFunction  # noqa: F401
 
                 for node in sp.preorder_traversal(expr):
                     if isinstance(node, sp.core.function.AppliedUndef) and getattr(
@@ -1155,7 +1156,7 @@ class ODEModel(SBase):
         from .converters.mathml_utils import formula_symbols, parse_formula
 
         fids = self.function_ids()
-        graph: Dict[str, Set[str]] = {}
+        graph: dict[str, set[str]] = {}
         for f in self.function_definitions:
             if f.formula is None:
                 graph[f.id] = set()
@@ -1165,9 +1166,9 @@ class ODEModel(SBase):
                 component_ids=set(f.arguments), function_ids=fids,
             )
             graph[f.id] = set(formula_symbols(expr)[1])
-        state: Dict[str, int] = {}
+        state: dict[str, int] = {}
 
-        def visit(n: str, path: List[str]) -> None:
+        def visit(n: str, path: list[str]) -> None:
             state[n] = 1
             for m in graph.get(n, ()):
                 if state.get(m) == 1:
@@ -1187,13 +1188,13 @@ class ODEModel(SBase):
     # Convenience look-ups
     # ------------------------------------------------------------------
 
-    def get_species_ids(self) -> List[str]:
+    def get_species_ids(self) -> list[str]:
         return [s.id for s in self.species]
 
-    def get_parameter_ids(self) -> List[str]:
+    def get_parameter_ids(self) -> list[str]:
         return [p.id for p in self.parameters]
 
-    def get_compartment_ids(self) -> List[str]:
+    def get_compartment_ids(self) -> list[str]:
         return [c.id for c in self.compartments]
 
     # ------------------------------------------------------------------
@@ -1205,7 +1206,7 @@ class ODEModel(SBase):
         return self.model_dump_json(indent=2, exclude_defaults=False)
 
     @classmethod
-    def from_json(cls, json_str: str) -> "ODEModel":
+    def from_json(cls, json_str: str) -> ODEModel:
         """Deserialise a model from a JSON string (0.1.x JSON is accepted)."""
         return cls.model_validate_json(json_str)
 

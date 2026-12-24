@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import os
 
-from ode2sbml.model import ODEModel, Species, Parameter, Compartment, RateRule
 from ode2sbml.converters.petab_writer import write_petab
+from ode2sbml.model import Compartment, ODEModel, Parameter, RateRule, Species
 
 
 def _sir_model():
