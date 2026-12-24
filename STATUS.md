@@ -37,7 +37,7 @@ Branch: `feat/l3v2-core-completion`.
   - [x] Syntactic suite: 1159/1159 L3V2 Core cases agree; `structure` agrees on 21/21 10601/20906 cases (148b945)
   - [x] Structural equivalence (DEC-020): 48/48 delay cases (and 1485/1485 others) match the original
 - [x] Scheduled CI benchmark job (`benchmark.yml`, weekly + called by `publish.yml`, results attached to the release)
-- [ ] `docs/benchmark.md` generated; release bar met (6/6 bar tests pass at 286a662; regenerate from the release commit)
+- [x] `docs/benchmark.md` generated at 0.2.0 on the release branch; release bar met (6/6)
 
 ### Phase 4 — PEtab v1/v2 (§7)
 - [x] v1 D6 fixed; v2 writer; lint + round-trip tests; petab floor recorded
@@ -50,15 +50,17 @@ Branch: `feat/l3v2-core-completion`.
 - [x] `docs/reference/prior-art.md` (f4eef46)
 
 ### Phase 6 — docs, CI, packaging (§9)
-- [ ] CI (D8), pyproject (D7, D9), docs/tutorials, README feature table, CITATION/zenodo
+- [x] CI (D8), pyproject (D7, D9), docs/tutorials, README feature table, CITATION/zenodo
   - [x] CI (D8): every push/PR, py3.12–3.15 latest + 3.12 lowest floors, ruff; publish gated on tests for the tag
   - [x] pyproject (D7, D9): classifiers 3.12–3.15, floors tested on 3.12 (`ci/constraints-lowest.txt`), `[benchmark]` extra
   - [x] scheduled benchmark job
   - [x] CITATION.cff / .zenodo.json / requirements.txt (163bf5c)
-  - [ ] docs/tutorials review; README feature table (from the matrix); 0.1 → 0.2 migration note
+  - [x] docs/tutorials review; README feature table (from the matrix); 0.1 → 0.2 migration note (908fcfa)
+  - [x] Zensical site, brand marks, docs-deploy/CodeQL/dependency-review, community files (DEC-025, 9cefade)
 
 ### Release (§10)
-- [ ] All seven gates green; PR; merge; tag v0.2.0
+- [x] Version 0.2.0, CHANGELOG (git-cliff), release notes `release-notes/v0.2.0.md` (DEC-026)
+- [ ] All seven gates green on CI; PR; merge; tag v0.2.0
 
 ## Session log
 
@@ -115,10 +117,23 @@ Branch: `feat/l3v2-core-completion`.
 - The floors run found that python-libsbml < 5.22.0 cannot write a species-reference name that is
   not an SId; the owner chose to raise the floor to 5.22.0 (DEC-024).
 
+### 2026-12-24 — session 6
+- The owner approved the three ⛔ rows (DEC-005) and asked for Zensical docs, brand marks, workflows
+  and community files in the style of their other repositories (DEC-025, 9cefade). They switched
+  Pages to deploy from Actions.
+- Gate 6 found that **the 0.1.3 wheel on PyPI contains no code** (a top-level hatch `include`
+  dropped `ode2sbml/` from the sdist), and that `*.xml` in .gitignore kept the 16 spec-example
+  fixtures out of git. Fixed, test first (f37d860).
+- The regenerated benchmark showed that `rr.setSeed` broke reference case 01757 (a t0 delayed
+  event ran twice); the seed is now set before loading (3b6633b, DEC-023 amended).
+- Version 0.2.0; the bump goes into the PR (DEC-026).
+
 ## Current numbers
-- Python ≥ 3.12 (DEC-022), python-libsbml ≥ 5.22.0 (DEC-024). Tests: 1065 passed, 1 skipped on 3.15.2
-  (latest deps + `[petab2]`), coverage 95%. Floors on 3.12: 1047 passed, 4 skipped. Smoke (pixi,
-  3.15): 3/3. Ruff clean; `mkdocs build --strict` passes.
+- Python ≥ 3.12 (DEC-022), python-libsbml ≥ 5.22.0 (DEC-024). Tests: 1117 passed, 1 skipped on 3.15.2
+  (latest deps + `[petab2]`), coverage 95% (lowest module: cli 87%); 3.13 and 3.14: 1112 passed,
+  2 skipped (without the benchmark extra). Floors on 3.12: 1047 passed, 4 skipped. Smoke (pixi,
+  3.15): 3/3. Ruff clean; `zensical build --strict` passes; actionlint clean. Clean-venv wheel
+  install runs the README quick start (`scripts/smoke_quickstart.py`).
 - Property tests: seeds 1–360 swept; every failure found was fixed (DEC-017, DEC-018; the `quotient` bug).
 - SBML Test Suite 3.5.0: 1823 semantic cases; 1533 in scope; reference passes 1485; round trips A, B, C
   each 1485/1485 with 0 new libsbml errors; 48/48 delay cases structurally equivalent; syntactic
@@ -126,9 +141,9 @@ Branch: `feat/l3v2-core-completion`.
 - Smoke (pixi): AMICI simulates the v1 bundle as SciPy does; v2 likelihood equals v1; pyPESTO agrees.
 
 ## Next
-- Phase 6: README feature table (derived from the matrix), 0.1 → 0.2 migration note, tutorials review;
-  then the release gates (`docs/benchmark.md` from the release commit, `uv build`, clean-venv install +
-  quick start, git-cliff CHANGELOG), PR, merge, version bump, tag. Ask before pushing.
+- Push the branch, open the PR with the gate evidence, merge once CI is green, tag v0.2.0 on the
+  merge commit (publishes to PyPI). Owner settings: import `.github/rulesets/*.json`, enable private
+  vulnerability reporting, upload `docs/assets/brand/social-preview.png`.
 
 ## Release facts from the owner
 - PyPI trusted publishing is enabled for this repository, with no GitHub environment name.
@@ -136,7 +151,6 @@ Branch: `feat/l3v2-core-completion`.
   by `test_publish_matches_the_pypi_trusted_publisher`.
 
 ## Questions for the owner
-1. DEC-005: three rows are ⛔ in the matrix: §3.3.3 packages (refused), SBase content on the `<sbml>`
-   container (read, dropped, reported) and §6.5 nested RDF annotations (kept verbatim, not modelled). OK?
+1. (answered: yes) DEC-005's three ⛔ rows.
 2. The spec PDF (2.1 MB) is committed under `docs/reference/spec/` as the standing order asks. It is
    excluded from the wheel and sdist.

@@ -3,8 +3,8 @@
   "description": "<p><strong>ode2sbml</strong> converts ODE models written in Python (a dictionary of formulas, <code>from_dict</code>; SymPy equations, <code>from_sympy</code>; or a right-hand-side function, <code>from_function</code>) into SBML Level 3 Version 2 Core, and exports PEtab v1 and v2 bundles for parameter estimation.</p><p>It reads SBML back into its model (<code>from_sbml</code>) and into Python source (<code>to_python</code>), validates with every libsbml consistency category plus overdetermination and algebraic-loop checks, and is benchmarked against the SBML Test Suite.</p>",
   "upload_type": "software",
   "license": "mit",
-  "version": "0.1.3",
-  "publication_date": "2026-03-31",
+  "version": "0.2.0",
+  "publication_date": "2026-12-24",
   "language": "eng",
   "access_right": "open",
   "creators": [

@@ -26,15 +26,15 @@ Where no simulator can check a case, the written document is compared with the o
 | component | version |
 |---|---|
 | sbml_test_suite | 3.5.0 |
-| ode2sbml | 0.1.3 |
+| ode2sbml | 0.2.0 |
 | libroadrunner | 2.12.0 |
 | python-libsbml | 5.22.0 |
 | sbmlmath | 0.6.0 |
 | sympy | 1.14.0 |
-| python | 3.12.10 |
+| python | 3.15.2 |
 | platform | Linux-7.0.0-48-generic-x86_64-with-glibc2.43 |
 
-Integrator settings (all simulations): `relative_tolerance=1e-10`, `absolute_tolerance=1e-14`, `maximum_num_steps=200000`, `variable_step_size=False`, `stiff=True`.
+Integrator settings (all simulations): `relative_tolerance=1e-10`, `absolute_tolerance=1e-14`, `maximum_num_steps=200000`, `variable_step_size=False`, `stiff=True`; random seed `20190329` (DEC-023).
 
 Raw results: `benchmark-results.json` (one JSON row per case), attached to the GitHub release.
 

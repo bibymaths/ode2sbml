@@ -27,6 +27,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.ref }}
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - name: Check tag matches package version
         run: |
@@ -52,4 +53,6 @@ jobs:
             benchmark/benchmarks/testsuite/out/syntactic.json
           name: ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
+          # hand-written notes (tests/test_release_metadata.py), then GitHub's list of merged PRs
+          body_path: release-notes/${{ github.ref_name }}.md
           generate_release_notes: true
