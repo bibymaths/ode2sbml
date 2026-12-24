@@ -102,13 +102,20 @@ def _clear_of_literals(expr, pts) -> bool:
 
 
 def _as_written(expr):
-    """*expr* with every float at the 15 significant digits libsbml writes (DEC-017).
+    """*expr* with every float, and every integer outside 32 bits, at the 15 significant
+    digits libsbml writes (DEC-017).
 
     What a MathML round trip through libsbml promises: near a discontinuity
-    (``rem(10.999999999999993, y)`` is written ``rem(11, y)``) the 16th digit matters.
+    (``rem(10.999999999999993, y)`` is written ``rem(11, y)``) the 16th digit matters,
+    and ``sin(5710499588167406)`` is written ``sin(5.71049958816741e15)``.
     """
+    def written(n):  # the double libsbml reads back, not a 60-bit Float of the text
+        return sp.Float(float(f"{float(n):.15g}"))
+
+    swap = {f: written(f) for f in expr.atoms(sp.Float) if f.is_finite}
+    swap |= {n: written(n) for n in expr.atoms(sp.Integer) if not -(2**31) <= n < 2**31}
     with sp.evaluate(False):
-        return expr.xreplace({f: sp.Float(f"{float(f):.15g}", 17) for f in expr.atoms(sp.Float) if f.is_finite})
+        return expr.xreplace(swap)
 
 
 _MPMATH = [
@@ -175,7 +182,13 @@ def _num(expr, pt):
     """
     # NumPy's mod differs from a - b*floor(a/b) at discontinuities (np.mod(1, 0.1) is
     # 0.0999...); SBML writes Mod in the expanded form, so evaluate both sides that way.
-    expr = expr.replace(sp.Mod, lambda a, b: a - b * sp.floor(a / b))
+    # Unevaluated, or SymPy distributes 1/b into a Piecewise b and folds 1/0.75 to a
+    # 15-digit 1.33333333333333, so floor(0.75/b) becomes floor(0.999...) = 0.
+    with sp.evaluate(False):
+        expr = expr.replace(sp.Mod, lambda a, b: a - b * sp.floor(a / b))
+        # lambdify prints a 53-bit Float with 15 digits (1/0.75 as 1.33333333333333);
+        # at 25 digits it prints the exact double
+        expr = expr.xreplace({f: sp.Float(f, 25) for f in expr.atoms(sp.Float)})
     try:
         f = sp.lambdify(SYMS, expr, modules=_MODULES)
         with np.errstate(all="ignore"):
