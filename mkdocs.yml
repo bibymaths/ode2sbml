@@ -139,3 +139,6 @@ nav:
       - Input conventions: reference/input-conventions.md
       - Troubleshooting: reference/troubleshooting.md
       - Developer notes: reference/developer-notes.md
+      - Spec coverage matrix: reference/spec-coverage.md
+      - Spec coverage (Appendix A): reference/spec-coverage-appendix-a.md
+      - Decision log: reference/decisions.md
