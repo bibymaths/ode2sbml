@@ -764,6 +764,17 @@ def sympy_to_formula(
     return _FormulaPrinter(time_name, avogadro_name, reserved).doprint(_drop_re_im(expr))
 
 
+def _refuse_empty_max_min(node: libsbml.ASTNode) -> None:
+    """max/min without arguments are undefined (spec §3.4.1 p. 21); SymPy would read -oo/oo."""
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        if n.getType() in (libsbml.AST_FUNCTION_MAX, libsbml.AST_FUNCTION_MIN) and n.getNumChildren() == 0:
+            name = "max" if n.getType() == libsbml.AST_FUNCTION_MAX else "min"
+            raise ValueError(f"{name} with no arguments is undefined (spec §3.4.1 p. 21)")
+        stack.extend(n.getChild(i) for i in range(n.getNumChildren()))
+
+
 def astnode_to_formula(
     node: libsbml.ASTNode,
     *,
@@ -772,6 +783,7 @@ def astnode_to_formula(
     reserved: Iterable[str] = (),
 ) -> str:
     """libsbml ASTNode → IR formula string (see :func:`sympy_to_formula`)."""
+    _refuse_empty_max_min(node)
     return sympy_to_formula(
         astnode_to_sympy(node),
         time_name=time_name,

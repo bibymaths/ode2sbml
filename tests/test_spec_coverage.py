@@ -620,6 +620,16 @@ def test_s3_4_1_nary_with_zero_arguments(op, expected):
 
 
 @pytest.mark.parametrize("fn", ["max", "min"])
+def test_s3_4_1_reader_refuses_max_min_without_arguments(fn):
+    """§3.4.1 (p. 21): max/min with zero arguments are undefined; the reader refuses them
+    instead of reading SymPy's -oo/oo."""
+    from ode2sbml import SBMLReadError
+
+    with pytest.raises(SBMLReadError, match=fn):
+        _read_ia(f"<apply><{fn}/></apply>")
+
+
+@pytest.mark.parametrize("fn", ["max", "min"])
 def test_s3_4_1_max_min_without_arguments_rejected(fn):
     """§3.4.1 (p. 21): max/min with zero arguments are undefined; the IR refuses to write them."""
     with pytest.raises(ValueError):
