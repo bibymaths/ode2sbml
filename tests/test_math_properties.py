@@ -33,9 +33,11 @@ SYMS = (X, Y, Z)
 leaf = st.one_of(
     st.sampled_from(SYMS),
     st.integers(min_value=-5, max_value=9).map(sp.Integer),
-    st.floats(min_value=-50, max_value=50, allow_nan=False, allow_infinity=False)
-    .filter(lambda v: v != 0)
-    .map(lambda v: sp.Float(repr(v), 17)),
+    # |v| in [1e-3, 50]: tiny literals make comparisons ill-conditioned once SymPy
+    # rearranges them (1 < 1 + 7e-49 is False in floating point).
+    st.tuples(st.floats(min_value=1e-3, max_value=50), st.booleans()).map(
+        lambda t: sp.Float(repr(-t[0] if t[1] else t[0]), 17)
+    ),
     st.just(sp.pi),
     st.just(sp.E),
 )

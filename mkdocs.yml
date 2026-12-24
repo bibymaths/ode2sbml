@@ -135,6 +135,7 @@ nav:
       - MathML utilities: api/mathml_utils.md
       - Validator: api/sbml_validator.md
       - Annotations: api/annotations.md
+  - Benchmark: benchmark.md
   - Reference:
       - Input conventions: reference/input-conventions.md
       - Troubleshooting: reference/troubleshooting.md
@@ -142,3 +143,4 @@ nav:
       - Spec coverage matrix: reference/spec-coverage.md
       - Spec coverage (Appendix A): reference/spec-coverage-appendix-a.md
       - Decision log: reference/decisions.md
+      - Upstream issues: reference/upstream-issues.md

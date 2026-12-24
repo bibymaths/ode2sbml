@@ -142,3 +142,16 @@ An untyped `<cn>2</cn>` is a real (MathML default), and the reader writes it as 
 text. `<cn type="integer">2</cn>` is written as `2`. Writing back reproduces the original `cn`
 type, so integer and real literals round-trip exactly.
 *Spec §3.4.2 p. 22.*
+
+**DEC-017 — 2026-12-24 — Written SBML has 15 significant digits (libsbml limitation).**
+libsbml formats every double it writes with its compile-time `LIBSBML_FLOAT_FORMAT` (`"%.15g"`,
+`LIBSBML_DOUBLE_PRECISION` 15). That applies to attribute values (`value`, `size`,
+`initialAmount`, …) and to MathML `<cn>`. A real with an exponent is written as
+`<cn type="e-notation">` mantissa/exponent, and it can read back as a neighbouring double
+(`6.02214076e23` → `6.0221407600000005e+23`). The IR and formula text keep full double precision,
+but a written SBML file holds 15 significant digits.
+- Relative change ≤ 5·10⁻¹⁵, far below any test-suite tolerance, and identical to 0.1.x behaviour.
+- Not worked around: rewriting libsbml's XML output ourselves would add more risk than it removes.
+- An upstream request is drafted in `docs/reference/upstream-issues.md` for the owner to file.
+
+*Standing order §11 (dependency limitation, does not block a gate).*

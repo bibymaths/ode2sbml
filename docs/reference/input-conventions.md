@@ -78,7 +78,9 @@ Rules worth knowing:
   position is written with `sbml:units="dimensionless"`. In additive or relational
   positions it is written without units, because it takes the units of the other
   operand (DEC-006). Use `units(value, unit_id)` when a literal has real units.
-- Floats keep full precision. Integers stay integers (`<cn type="integer">`).
+- Floats keep full precision in the IR and in formula text. A **written SBML file holds 15
+  significant digits**, because libsbml writes every double with `%.15g` (DEC-017). Integers stay
+  integers (`<cn type="integer">`).
 - SBML has no complex numbers. A formula SymPy folds into one (e.g. `asin(2.0)`) is an
   error.
 

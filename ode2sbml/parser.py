@@ -406,6 +406,15 @@ def from_sympy(
     """
     Parse a SymPy symbolic system (Convention C) into an :class:`ODEModel`.
 
+    Keyword-only arguments added in 0.2 take SymPy expressions or IR objects:
+    ``initial_concentrations``, ``species`` and ``compartments`` (Convention B
+    forms), ``reactions``, ``initial_assignments``, ``rate_rules``,
+    ``algebraic_rules``, ``function_definitions``, ``unit_definitions`` and
+    ``constraints``. ``events`` also takes full :class:`~ode2sbml.model.Event`
+    objects. Any other ``ODEModel`` attribute (``sbo_term``, ``annotations``,
+    ``time_units``, ...) can be passed through ``**model_attributes``. The
+    symbols ``t`` and ``time`` are the time csymbol.
+
     Parameters
     ----------
     odes:
@@ -414,15 +423,6 @@ def from_sympy(
         Mapping from parameter symbol to its nominal value.
     inits:
         Mapping from species symbol to its initial amount.
-
-    Keyword-only arguments added in 0.2 take SymPy expressions or IR objects:
-    ``initial_concentrations``, ``species`` / ``compartments`` (Convention B
-    forms), ``reactions``, ``initial_assignments``, ``rate_rules``,
-    ``algebraic_rules``, ``function_definitions``, ``unit_definitions``,
-    ``constraints``; full :class:`~ode2sbml.model.Event` objects in ``events``;
-    and any other ``ODEModel`` attribute (``sbo_term``, ``annotations``,
-    ``time_units``, ...) through ``**model_attributes``. ``t`` and ``time`` are
-    the time csymbol.
     """
     parameter_units = parameter_units or {}
     species_units = species_units or {}

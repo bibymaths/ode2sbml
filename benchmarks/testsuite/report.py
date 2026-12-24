@@ -8,6 +8,10 @@ import json
 from pathlib import Path
 
 
+def _n(rows: list[dict], key: str) -> int:
+    return sum(str(r.get(key, "")).startswith("pass") for r in rows)
+
+
 def _pct(n: int, d: int) -> str:
     return f"{100 * n / d:.1f}%" if d else "–"
 
@@ -33,8 +37,11 @@ def render(payload: dict, raw_link: str) -> str:
         "`from_sbml` → IR → `write_sbml` → libsbml consistency check → libroadrunner, and the "
         "simulation is compared with the case's expected results using the suite's rule "
         "`|sim − expected| ≤ atol + rtol·|expected|` at every point, with the case's own "
-        "tolerances. The original file is simulated the same way as a **reference**; a case the "
-        "reference simulator fails is reported but not counted against ode2sbml.",
+        "tolerances. **Round trip B** also goes through Python source: the IR is written as "
+        "Convention B and Convention C code by `to_python`, executed, and the rebuilt model is "
+        "written and simulated the same way. The original file is simulated the same way as a "
+        "**reference**; a case the reference simulator fails is reported but not counted "
+        "against ode2sbml.",
         "",
         "## Summary",
         "",
@@ -45,6 +52,8 @@ def render(payload: dict, raw_link: str) -> str:
         f"| reference (libroadrunner on the original) passes | {len(ref)} | {_pct(len(ref), len(ins))} |",
         f"| … written with 0 new libsbml errors | {len(clean)} | {_pct(len(clean), len(ref))} |",
         f"| … **round trip A numerical pass** | **{len(passed)}** | **{_pct(len(passed), len(ref))}** |",
+        f"| … round trip B, Convention B (IR → `to_python` → `from_dict`) | {_n(ref, 'roundtrip_b')} | {_pct(_n(ref, 'roundtrip_b'), len(ref))} |",
+        f"| … round trip B, Convention C (IR → `to_python` → `from_sympy`) | {_n(ref, 'roundtrip_c')} | {_pct(_n(ref, 'roundtrip_c'), len(ref))} |",
         f"| reference fails, round trip A passes anyway | {len(extra_ok)} of {len(ref_fail)} | |",
         "",
         "## Versions",
@@ -57,7 +66,9 @@ def render(payload: dict, raw_link: str) -> str:
         + ", ".join(f"`{k}={val}`" for k, val in payload["integrator"].items())
         + ".",
         "",
-        f"Raw results: [{raw_link}]({raw_link}) (one JSON row per case; also attached to the GitHub release).",
+        (f"Raw results: [{raw_link}]({raw_link}) (one JSON row per case)."
+         if raw_link.startswith("http") else
+         f"Raw results: `{raw_link}` (one JSON row per case), attached to the GitHub release."),
         "",
     ]
 
