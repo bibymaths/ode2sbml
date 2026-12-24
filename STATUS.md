@@ -60,7 +60,7 @@ Branch: `feat/l3v2-core-completion`.
 
 ### Release (§10)
 - [x] Version 0.2.0, CHANGELOG (git-cliff), release notes `release-notes/v0.2.0.md` (DEC-026)
-- [ ] All seven gates green on CI; PR; merge; tag v0.2.0
+- [x] All seven gates green on CI; PR #4 merged (afc072f); tag v0.2.0; published to PyPI and GitHub Releases
 
 ## Session log
 
@@ -127,6 +127,8 @@ Branch: `feat/l3v2-core-completion`.
 - The regenerated benchmark showed that `rr.setSeed` broke reference case 01757 (a t0 delayed
   event ran twice); the seed is now set before loading (3b6633b, DEC-023 amended).
 - Version 0.2.0; the bump goes into the PR (DEC-026).
+- PR #4: all checks green, plus the benchmark on CI; its summary is identical to the committed
+  `docs/benchmark.md`. Merged, tagged v0.2.0 on the merge commit, published.
 - The floors run of the docs examples found `petab.__version__` (deprecated in petab 0.7.0) in
   the v2 version check; it now reads the distribution metadata.
 
@@ -143,9 +145,12 @@ Branch: `feat/l3v2-core-completion`.
 - Smoke (pixi): AMICI simulates the v1 bundle as SciPy does; v2 likelihood equals v1; pyPESTO agrees.
 
 ## Next
-- Push the branch, open the PR with the gate evidence, merge once CI is green, tag v0.2.0 on the
-  merge commit (publishes to PyPI). Owner settings: import `.github/rulesets/*.json`, enable private
-  vulnerability reporting, upload `docs/assets/brand/social-preview.png`.
+- Released 2026-12-24: <https://pypi.org/project/ode2sbml/0.2.0/>. `publish.yml` run 51661693684 green:
+  CI matrix, benchmark and publish. The wheel installed from PyPI runs the README quick start.
+  Docs live at <https://bibymaths.github.io/ode2sbml/>.
+- Owner settings: import `.github/rulesets/*.json`, enable private vulnerability reporting (SECURITY.md
+  points to it), upload `docs/assets/brand/social-preview.png` as the social preview.
+- Consider yanking 0.1.3 on PyPI (its wheel has no code); that is the owner's call.
 
 ## Release facts from the owner
 - PyPI trusted publishing is enabled for this repository, with no GitHub environment name.
