@@ -38,6 +38,7 @@ those of its context, so none are invented (see decision DEC-006).
 
 from __future__ import annotations
 
+import keyword
 import re
 from collections.abc import Iterable, Sequence
 
@@ -123,6 +124,10 @@ _CONSTANTS: dict[str, object] = {
 }
 
 
+_PY_CONSTANTS = frozenset({"True", "False", "None"})
+_PY_KEYWORDS = frozenset(keyword.kwlist) - _PY_CONSTANTS
+
+
 def _piecewise_l3(*args):
     """libsbml-L3-style ``piecewise(v1, c1, v2, c2, ..., otherwise)``."""
     pairs = [(args[i], args[i + 1]) for i in range(0, len(args) - 1, 2)]
@@ -171,6 +176,18 @@ def parse_formula(
     calls = set(_CALL_RE.findall(formula))
 
     local: dict[str, object] = {}
+    # SBML ids may be Python keywords (e.g. ``lambda``, ``in``); rename them for
+    # sympify and map the placeholder back to a Symbol with the original name.
+    reserved = (identifiers & _PY_KEYWORDS) | (identifiers & component_ids & _PY_CONSTANTS)
+    for name in sorted(reserved):
+        placeholder = f"__kw_{name}__"
+        formula = re.sub(rf"\b{name}\b", placeholder, formula)
+        identifiers.discard(name)
+        calls.discard(name)
+        if name in function_ids:
+            local[placeholder] = sp.Function(name)
+        else:
+            local[placeholder] = sp.Symbol(name)
     for name in identifiers - calls:
         if name in component_ids:
             local[name] = sp.Symbol(name)

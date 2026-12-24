@@ -14,6 +14,7 @@ to_petab(model, outdir, observables, ...)
 from __future__ import annotations
 
 from .converters.petab_writer import write_petab
+from .converters.sbml_reader import SBMLReadError, from_sbml
 from .converters.sbml_writer import model_to_sbml_string, write_sbml
 from .model import (
     AlgebraicRule,
@@ -119,6 +120,9 @@ __all__ = [
     "from_function",
     "from_dict",
     "from_sympy",
+    # Reader
+    "from_sbml",
+    "SBMLReadError",
     # Exporters
     "to_sbml",
     "to_petab",
