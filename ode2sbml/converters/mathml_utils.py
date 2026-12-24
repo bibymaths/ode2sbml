@@ -105,6 +105,12 @@ class quotient(sp.Function):  # noqa: N801 - SBML name
     def _eval_is_real(self):
         return fuzzy_and(a.is_real for a in self.args)
 
+    def _eval_is_integer(self):
+        # an integer part, for finite real a and nonzero b; without it, floor(quotient(e, 1))
+        # makes evalf tell 2 from 2 and raise PrecisionExhausted
+        a, b = self.args
+        return fuzzy_and([a.is_real, a.is_finite, b.is_real, b.is_finite, b.is_nonzero])
+
 
 class units(sp.Function):  # noqa: N801 - formula syntax
     """``units(value, unit_id)``: a literal with an explicit ``sbml:units`` (spec §3.4.2)."""
