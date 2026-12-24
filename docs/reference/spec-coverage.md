@@ -122,7 +122,7 @@ Baseline: `main` @ abf6f40 (v0.1.3), audited 2026-12-24. No reader exists yet, s
 | §4.3.2 (41) | no recursion (direct or indirect) | — | IR validator | ❌ | ❌ | ❌ | 20303 | — | ❌ | ✅ | 2a |
 | §4.3.3 (41) | sboTerm (SBO:0000064 branch) | optional | *`sbo_term`* | ❌ | ❌ | ❌ | 10702 | — | ❌ | ✅ | 2c |
 | §4.3.4 (41) | calls: arity must match | — | formula calls | ❌ | ❌ | ❌ | 10214, 10219 | — | ❌ | ✅ | 2b |
-| §4.3.5 / §7.9 (41, 133) | examples | — | golden fixture | ❌ | ❌ | ❌ | — | — | ❌ | ✅ | 2g |
+| §4.3.5 / §7.9 (41, 133) | examples | — | golden fixture | ✅ | ✅ | — | — | `test_spec_examples.py` | ✅ | ✅ | 2g |
 
 ## §4.4 UnitDefinition and Unit (pp. 42–46)
 
@@ -148,7 +148,7 @@ Baseline: `main` @ abf6f40 (v0.1.3), audited 2026-12-24. No reader exists yet, s
 | §4.5.4 (48) | units (default from model volume/area/length units by dimension) | optional | `units` (default `litre`; writer ignores it and writes `volume`) | 🟡 (bug: ignores IR value) | ❌ | ❌ | 20507–20513, 20518 | — | 🟡 | ✅ | 2c |
 | §4.5.5 (48) | constant | required | `constant` | ✅ | ❌ | ❌ | 20516 | — | 🟡 | ✅ | 2d/2f |
 | §4.5.6 (49) | sboTerm (SBO:0000236 branch; SBO:0000410 = default compartment, §8.2.2) | optional | *`sbo_term`* | ❌ | ❌ | ❌ | 10712 | — | ❌ | ✅ | 2c |
-| §4.5.7 / §7.12 (49, 137) | non-3D compartments; examples | — | golden fixture | ❌ | ❌ | ❌ | — | — | ❌ | ✅ | 2g |
+| §4.5.7 / §7.12 (49, 137) | non-3D compartments; examples | — | golden fixture | ✅ | ✅ | — | — | `test_spec_examples.py` | ✅ | ✅ | 2g |
 
 ## §4.6 Species (pp. 49–53)
 
@@ -200,7 +200,7 @@ Baseline: `main` @ abf6f40 (v0.1.3), audited 2026-12-24. No reader exists yet, s
 | §4.9.5 (64) | one rule per variable; no AR+RR on same variable | — | IR validator | ❌ | ❌ | ❌ | 10304 | — | ❌ | ✅ | 2a |
 | §4.9.5 (64) | no algebraic loops among assignment rules (and reaction rates) | — | 2h check | ❌ | ❌ | ❌ | 20906 | — | ❌ | ✅ | 2h |
 | §4.9.5 (65) / App. B | model must not be overdetermined | — | 2h check | ❌ | ❌ | ❌ | 10601 | — | ❌ | ✅ | 2h |
-| §4.9.6 / §7.5–7.6 (65, 124–128) | examples | — | golden fixtures | ❌ | ❌ | ❌ | — | — | ❌ | ✅ | 2g |
+| §4.9.6 / §7.5–7.6 (65, 124–128) | examples | — | golden fixtures | ✅ | ✅ | — | — | `test_spec_examples.py` | ✅ | ✅ | 2g |
 
 ## §4.10 Constraint (pp. 66–68)
 
@@ -235,7 +235,7 @@ Baseline: `main` @ abf6f40 (v0.1.3), audited 2026-12-24. No reader exists yet, s
 | §4.11.7 (78) | conversion factors (species-level overrides model-level) | — | *`conversion_factor`* | ❌ | ❌ | ❌ | 20216, 20617 | — | ❌ | ✅ | 2c/3 |
 | §4.11.8 (79) | reaction id in math = reaction rate | — | formula symbols | ❌ | ❌ | ❌ | 10215 | — | ❌ | ✅ | 2b |
 | App. C (178) | unit consistency with variable stoichiometry | — | docs + reader | ❌ | ❌ | ❌ | 10514 | — | ❌ | ✅ (documented) | 2h/6 |
-| §7.1–7.4, 7.7, 7.8, 7.13 | examples | — | golden fixtures | ❌ | ❌ | ❌ | — | — | ❌ | ✅ | 2g |
+| §7.1–7.4, 7.7, 7.8, 7.13 | examples | — | golden fixtures | ✅ | ✅ | — | — | `test_spec_examples.py` | ✅ | ✅ | 2g |
 
 ## §4.12 Event (pp. 79–91)
 
@@ -254,7 +254,7 @@ Baseline: `main` @ abf6f40 (v0.1.3), audited 2026-12-24. No reader exists yet, s
 | §4.12.5 (86) | EventAssignment.math (species value per hOSU) | optional (0..1) | `assignments` values | ✅ | ❌ | ❌/✅/✅ | 21213 | — | 🟡 | ✅ | 2d |
 | §4.12.5 | EventAssignment sboTerm / SBase | optional | *SBase fields* | ❌ | ❌ | ❌ | 10711 | — | ❌ | ✅ | 2c |
 | §4.12.7 (89) | execution semantics: trigger transition false→true, delay, persistence, priority ordering, simultaneity, useValuesFromTriggerTime, t=0 with initialValue | — | semantics (delegated to simulator) | ❌ | ❌ | — | — | — | ❌ | ✅ (test-suite cases pass) | 3 |
-| §7.11, §7.14 (135, 143) | examples | — | golden fixtures | ❌ | ❌ | ❌ | — | — | ❌ | ✅ | 2g |
+| §7.11, §7.14 (135, 143) | examples | — | golden fixtures | ✅ | ✅ | — | — | `test_spec_examples.py` | ✅ | ✅ | 2g |
 
 ## §5 SBO (pp. 91–99)
 
@@ -276,22 +276,25 @@ Baseline: `main` @ abf6f40 (v0.1.3), audited 2026-12-24. No reader exists yet, s
 
 ## §7 Examples (pp. 113–145) — golden fixtures (Phase 2g)
 
+Each example is built by hand through the IR and must give the spec's own XML back (`tests/test_spec_examples.py`), and `from_sbml` → writer must give the same document. Both sides are normalised by a libsbml read and write; math is compared up to the order of operands of `+` and `*`, with literals (and their `sbml:units`) and identifiers compared exactly. Two PDF typos are fixed in the fixtures (see `tests/fixtures/spec_examples/README.md`).
+
 | Spec § (page) | Example | Constructs exercised | Fixture | Status | Target | Phase |
 |---|---|---|---|---|---|---|
-| §7.1 (113) | Simple enzyme reaction | reactions, kinetic laws, units | ❌ | ❌ | ✅ | 2g |
-| §7.2 (115) | conversionFactor | conversion factors, multi-compartment | ❌ | ❌ | ✅ | 2g |
-| §7.3 (118) | conversionFactor alternative | same, via rates | ❌ | ❌ | ✅ | 2g |
-| §7.4 (120) | Discrete dimerization | item units, avogadro | ❌ | ❌ | ✅ | 2g |
-| §7.5 (124) | Assignment rules | assignment rules + reactions | ❌ | ❌ | ✅ | 2g |
-| §7.6 (126) | Algebraic rules | algebraic rule | ❌ | ❌ | ✅ | 2g |
-| §7.7 (128) | boundaryCondition × constant | Table 4 combinations | ❌ | ❌ | ✅ | 2g |
-| §7.8 (130) | Multi-compartment → ODEs | compartment volumes in rates | ❌ | ❌ | ✅ | 2g |
-| §7.9 (133) | Function definitions | lambda | ❌ | ❌ | ✅ | 2g |
-| §7.10 (134) | Delay functions | delay csymbol | ❌ | ❌ | ✅ | 2g |
-| §7.11 (135) | Events | events, delays | ❌ | ❌ | ✅ | 2g |
-| §7.12 (137) | Two-dimensional compartments | spatialDimensions 2 | ❌ | ❌ | ✅ | 2g |
-| §7.13 (141) | Reaction at a membrane | reaction compartment, mixed dims | ❌ | ❌ | ✅ | 2g |
-| §7.14 (143) | Non-persistent trigger + delay | persistent=false, delay | ❌ | ❌ | ✅ | 2g |
+| §7.1 (113) | Simple enzyme reaction | reactions, kinetic laws, units | `example_7_01.xml` | ✅ | ✅ | 2g |
+| §7.2 (115) | conversionFactor | conversion factors, multi-compartment | `example_7_02.xml` | ✅ | ✅ | 2g |
+| §7.3 (118) | conversionFactor alternative | same, via rates | `example_7_03.xml` | ✅ | ✅ | 2g |
+| §7.4 (120) | Discrete dimerization | item units, avogadro | `example_7_04.xml` | ✅ | ✅ | 2g |
+| §7.5 (124) | Assignment rules | assignment rules + reactions | `example_7_05.xml` | ✅ | ✅ | 2g |
+| §7.6 (126) | Algebraic rules | algebraic rule | `example_7_06.xml` | ✅ | ✅ | 2g |
+| §7.7 (128) | boundaryCondition × constant | Table 4 combinations | `example_7_07.xml` | ✅ | ✅ | 2g |
+| §7.8 (130) | Multi-compartment → ODEs | compartment volumes in rates | `example_7_08.xml` | ✅ | ✅ | 2g |
+| §7.9 (133) | Function definitions | lambda | `example_7_09.xml` | ✅ | ✅ | 2g |
+| §7.10 (134) | Delay functions | delay csymbol | `example_7_10.xml` | ✅ | ✅ | 2g |
+| §7.11 (135) | Events | events, delays | `example_7_11.xml` | ✅ | ✅ | 2g |
+| §7.12 (137) | Two-dimensional compartments | spatialDimensions 2 | `example_7_12.xml` | ✅ | ✅ | 2g |
+| §7.13 (141) | Reaction at a membrane | reaction compartment, mixed dims | `example_7_13.xml` | ✅ | ✅ | 2g |
+| §7.14 (143) | Non-persistent trigger + delay | persistent=false, delay | `example_7_14.xml` | ✅ | ✅ | 2g |
+| §8.2.3 (151) | Fully determined model with an algebraic rule | algebraic rule, event | `section_8_2_3.xml` | ✅ | ✅ | 2g |
 
 ## §8 Recommended practices (pp. 146–154)
 
