@@ -12,6 +12,7 @@ import math
 from typing import Any
 
 import sympy as sp
+from pydantic import BaseModel
 from sympy.printing.str import StrPrinter
 
 from ..model import ODEModel
@@ -110,7 +111,7 @@ def _dump(obj) -> dict[str, Any]:
 
 
 def _plain(v: Any) -> Any:
-    if hasattr(v, "model_fields"):
+    if isinstance(v, BaseModel):
         return _dump(v)
     if isinstance(v, list):
         return [_plain(x) for x in v]

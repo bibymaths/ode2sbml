@@ -63,3 +63,13 @@ def test_source_from_a_read_model_round_trips():
 def test_unknown_convention_is_rejected():
     with pytest.raises(ValueError, match="convention"):
         to_python(_tricky_model(), convention="Z")
+
+
+def test_to_python_uses_no_deprecated_pydantic_api():
+    """to_python must keep working on pydantic V3: no deprecation warnings from our code."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        for convention in ("B", "C"):
+            _run(to_python(_tricky_model(), convention))
