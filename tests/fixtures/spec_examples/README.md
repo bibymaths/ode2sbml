@@ -2,7 +2,8 @@
 
 Extracted from `docs/reference/spec/sbml-l3v2-core-rel2.pdf` with `pdftotext -layout`
 (page numbers removed, indentation dedented; pages below are the printed page numbers, which equal the PDF page numbers: the cover is page 1). `example_7_NN.xml` is the document in
-§7.NN; `section_8_2_3.xml` is the fully-determined example of §8.2.3 (p. 151).
+§7.NN; `section_8_2_3.xml` is the fully-determined example of §8.2.3 (p. 151); `appendix_b.xml` is
+the overdetermined example of Appendix B (p. 176).
 
 Two documents in the PDF are not well-formed XML; the fixtures fix them minimally:
 

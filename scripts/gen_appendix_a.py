@@ -67,7 +67,7 @@ _set("10401 10402 10404", LIB, "2c", "CVTerms via libsbml API; raw annotation XM
 _set("10501 10503 10511 10512 10513 10514 10521 10522 10523 10524 10531 10532 10533 10534 "
      "10541 10542 10551 10561 10562 10563 10564 10565", REPORT, "2c/2h",
      "user units; validator reports; writer must not add new unit warnings (round-trip test)")
-_set("10601", CHECK, "2h", "Appendix B overdetermination check + libsbml")
+_set("10601", CHECK, "2h", "libsbml 10601 + `structure.overdetermined` (Appendix B) and `overdetermined_at_events` (§8.2.3)")
 _set("10701 10702 10703 10704 10705 10706 10707 10708 10709 10710 10711 10712 10713 10716 "
      "10717 10718 10719", REPORT, "2a/2h", "SBO branch per class (Table 6); validator reports")
 _set("10801 10802 10803 10805", LIB, "2c", "notes wrapped in XHTML body; user XHTML parsed before set")
@@ -99,7 +99,7 @@ _set("20801 20802 20803", IRV, "2a", "InitialAssignment symbol valid, unique, no
 _set("20804 20907 21007 21130 21209 21210 21213 21231", LIB, "2c", "one math per object")
 _set("20901 20902", IRV, "2a/2c", "rule targets are compartments/species/parameters/species refs (fixes D1)")
 _set("20903 20904", IRV, "2a", "rule target must have constant=false")
-_set("20906", CHECK, "2a/2h", "no algebraic loops among assignment rules / reactions")
+_set("20906", CHECK, "2h", "libsbml 20906 + `structure.algebraic_loops`")
 _set("21004 21005 21008", LIB, "2c", "Constraint message wrapped in XHTML body")
 _set("21104 21105 21106 21127 21128 21221 21222 21223 21230", LIB, "2c", "libsbml containers")
 _set("21107", IRV, "2a", "reaction compartment must exist")

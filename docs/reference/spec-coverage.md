@@ -81,7 +81,7 @@ Baseline: `main` @ abf6f40 (v0.1.3), audited 2026-12-24. No reader exists yet, s
 | §3.4.6 (26) | csymbol `rateOf(x)` (new in L3V2) | — | *`rateOf(x)`* | ❌ | ❌ | ❌ | 10205, 10223–10225 | — | ❌ | ✅ | 2b |
 | §3.4.7 (27) | simulation time starts at 0; units = model timeUnits | — | `time_units` | 🟡 | ❌ | — | — | — | 🟡 | ✅ | 2c |
 | §3.4.8 (28) | initial conditions: evaluation order (attributes → IA → assignment rules), t=0 semantics | — | IR + writer | 🟡 | ❌ | — | — | — | 🟡 | ✅ | 2c/3 |
-| §3.4.9 (29) | underdetermined models (allowed; must not be overdetermined) | — | — | — | — | — | 10601 | — | ❌ | ✅ | 2h |
+| §3.4.9 (29) | underdetermined models (allowed; must not be overdetermined) | — | — | — | — | — | 10601 | `test_structure.py`, `test_validators.py` | ✅ | ✅ | 2h |
 | §3.4.10 (30) | `constant` semantics (constant ⇒ no rule/event/reaction changes) | — | `constant` fields | 🟡 (not checked) | ❌ | 🟡 | 20903, 20904, 21212 | — | 🟡 | ✅ | 2a |
 | §3.4.11 (30) | MathML data types (boolean vs numeric contexts: trigger/constraint/piece condition are boolean) | — | IR validator | 🟡 | ❌ | 🟡 | 10209–10213, 10217 (n/a in L3V2) | — | 🟡 | ✅ | 2b |
 | §3.4.12 (31) | units consistency; unspecified units | — | units fields | 🟡 (D3 causes 99505) | ❌ | 🟡 | 105xx | — | 🟡 | ✅ (no new warnings) | 2c/2h |
@@ -198,8 +198,8 @@ Baseline: `main` @ abf6f40 (v0.1.3), audited 2026-12-24. No reader exists yet, s
 | §4.9.3 (62) | AssignmentRule.variable: compartment/species/species ref/parameter, constant=false | required | `AssignmentRule.variable` | 🟡 (**D1**: target not declared) | ❌ | 🟡 | 20901, 20903 | — | 🟡 | ✅ | 2a/2c |
 | §4.9.4 (63) | RateRule.variable: same classes, constant=false | required | `RateRule.variable` | ✅ | ❌ | ✅/✅/✅ | 20902, 20904 | `test_sbml_writer.py` | 🟡 | ✅ | 2a |
 | §4.9.5 (64) | one rule per variable; no AR+RR on same variable | — | IR validator | ❌ | ❌ | ❌ | 10304 | — | ❌ | ✅ | 2a |
-| §4.9.5 (64) | no algebraic loops among assignment rules (and reaction rates) | — | 2h check | ❌ | ❌ | ❌ | 20906 | — | ❌ | ✅ | 2h |
-| §4.9.5 (65) / App. B | model must not be overdetermined | — | 2h check | ❌ | ❌ | ❌ | 10601 | — | ❌ | ✅ | 2h |
+| §4.9.5 (64) | no algebraic loops among assignment rules (and reaction rates) | — | `structure.algebraic_loops` | — | — | — | 20906 | `test_structure.py`, `test_validators.py` | ✅ | ✅ | 2h |
+| §4.9.5 (65) / App. B | model must not be overdetermined | — | `structure.overdetermined` | — | — | — | 10601 | `test_structure.py`, `test_validators.py` | ✅ | ✅ | 2h |
 | §4.9.6 / §7.5–7.6 (65, 124–128) | examples | — | golden fixtures | ✅ | ✅ | — | — | `test_spec_examples.py` | ✅ | ✅ | 2g |
 
 ## §4.10 Constraint (pp. 66–68)
@@ -306,7 +306,7 @@ Each example is built by hand through the IR and must give the spec's own XML ba
 | §8.1.4 (147) | identifiers.org URIs; annotate the specific element | docs + examples use identifiers.org; per-component annotations | ❌ | ✅ | 2c/6 |
 | §8.2.1 (148) | Declare units of all quantities; Table 9 recommended kinds | units declared from what is used; validator reports Table 9 deviations | 🟡 | ✅ | 2c/2h |
 | §8.2.2 (150) | Always set compartment size; SBO:0000410 for a default compartment | parsers set size; default compartment created by parsers gets SBO:0000410 | 🟡 | ✅ | 2f |
-| §8.2.3 (151) | Prefer AssignmentRule to AlgebraicRule; check both equation sets with events | docs; 2h check covers rules + event assignments | ❌ | ✅ | 2h/6 |
+| §8.2.3 (151) | Prefer AssignmentRule to AlgebraicRule; check both equation sets with events | `structure.overdetermined_at_events` (DEC-019); validator Warning 10601; `test_structure.py` | ✅ | ✅ | 2h/6 |
 | §8.2.4 (153) | Kinetic laws in amount/time (multiply by volume) | docs for Convention B/C reactions; tutorial | ❌ | ✅ | 2f/6 |
 | §8.2.5 (153) | Undefined event ordering; simultaneity caveats | docs (events tutorial) | ❌ | ✅ | 6 |
 
@@ -315,7 +315,7 @@ Each example is built by hand through the IR and must give the spec's own XML ba
 | Spec § (page) | Construct | Target behaviour | Status | Target | Phase |
 |---|---|---|---|---|---|
 | App. A (155) | Validation rules | see [spec-coverage-appendix-a.md](spec-coverage-appendix-a.md) | 🟡 | ✅ | 2a–2h |
-| App. B (175) | Overdetermination: bipartite graph of equations × variables, maximal matching; every equation matched | `validators` overdetermination check, cross-checked with libsbml 10601 | ❌ | ✅ | 2h |
+| App. B (175) | Overdetermination: bipartite graph of equations × variables, maximal matching; every equation matched | `structure.overdetermined` (bipartite matching), agrees with libsbml 10601 on all 1533 in-scope test-suite cases; Appendix B's own example (p. 176) is a fixture; `test_structure.py` | ✅ | ✅ | 2h |
 | App. C (178) | Unit consistency in kinetic laws with variable stoichiometry | documented; reader preserves stoichiometry math; validator reports 10514 | ❌ | ✅ (documented + tested) | 2h/6 |
 
 ---

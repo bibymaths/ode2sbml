@@ -84,7 +84,7 @@ Counts: 2h check: 2, IR validator: 36, libsbml: 91, math pipeline: 11, n/a: 24, 
 | 10563 | 161 | Warning | Mismatched units in event assignment for parameter | reported | 2c/2h | user units; validator reports; writer must not add new unit warnings (round-trip test) |
 | 10564 | 161 | Warning | Mismatched units in event assignment for stoichiometry | reported | 2c/2h | user units; validator reports; writer must not add new unit warnings (round-trip test) |
 | 10565 | 161 | Warning | The units of a priority expression must be 'dimensionless' | reported | 2c/2h | user units; validator reports; writer must not add new unit warnings (round-trip test) |
-| 10601 | 161 | Error | The model is overdetermined | 2h check | 2h | Appendix B overdetermination check + libsbml |
+| 10601 | 161 | Error | The model is overdetermined | 2h check | 2h | libsbml 10601 + `structure.overdetermined` (Appendix B) and `overdetermined_at_events` (§8.2.3) |
 | 10701 | 161 | Warning | Invalid 'sboTerm' attribute value for a Model object | reported | 2a/2h | SBO branch per class (Table 6); validator reports |
 | 10702 | 161 | Warning | Invalid 'sboTerm' attribute value for a FunctionDefinition object | reported | 2a/2h | SBO branch per class (Table 6); validator reports |
 | 10703 | 161 | Warning | Invalid 'sboTerm' attribute value for a Parameter object | reported | 2a/2h | SBO branch per class (Table 6); validator reports |
@@ -204,7 +204,7 @@ Counts: 2h check: 2, IR validator: 36, libsbml: 91, math pipeline: 11, n/a: 24, 
 | 20902 | 170 | Error | Invalid value for the 'variable' attribute of a RateRule object | IR validator | 2a/2c | rule targets are compartments/species/parameters/species refs (fixes D1) |
 | 20903 | 170 | Error | An assignment rule cannot assign an entity declared to be constant | IR validator | 2a | rule target must have constant=false |
 | 20904 | 170 | Error | A rate rule cannot assign an entity declared to be constant | IR validator | 2a | rule target must have constant=false |
-| 20906 | 170 | Error | Circular dependencies involving rules and reactions are not permitted | 2h check | 2a/2h | no algebraic loops among assignment rules / reactions |
+| 20906 | 170 | Error | Circular dependencies involving rules and reactions are not permitted | 2h check | 2h | libsbml 20906 + `structure.algebraic_loops` |
 | 20907 | 170 | Error | A rule object may contain one <math> element | libsbml | 2c | one math per object |
 | 20908 | 170 | Error | Invalid attribute found on an AssignmentRule object | libsbml | 2c | only spec attributes are set |
 | 20909 | 170 | Error | Invalid attribute found on a RateRule object | libsbml | 2c | only spec attributes are set |

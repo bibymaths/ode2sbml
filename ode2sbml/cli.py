@@ -143,34 +143,44 @@ def convert_cmd(input_file: str, output: str, fmt: str) -> None:
 
 @cli.command("validate")
 @click.argument("sbml_file", type=click.Path(exists=True))
-def validate_cmd(sbml_file: str) -> None:
-    """Validate an SBML XML file."""
-    from ode2sbml.validators.sbml_validator import validate_sbml_file
+@click.option("--strict", is_flag=True, help="Fail on warnings too, not only on errors.")
+def validate_cmd(sbml_file: str, strict: bool) -> None:
+    """Validate an SBML XML file with every libsbml check category.
+
+    Each finding is listed with its validation rule id (spec Appendix A; 10601 is
+    the Appendix B overdetermination check, 20906 an algebraic loop).
+    """
+    import libsbml
+
+    from ode2sbml.validators.sbml_validator import diagnose_sbml_doc
 
     try:
-        msgs = validate_sbml_file(sbml_file, raise_on_error=False)
+        doc = libsbml.SBMLReader().readSBMLFromFile(sbml_file)
+        diags = diagnose_sbml_doc(doc)
     except Exception as exc:
         raise click.ClickException(f"Error reading file: {exc}") from exc
 
-    if not msgs:
+    if not diags:
         console.print(f"[green]✓ {sbml_file} is valid SBML (0 issues).[/green]")
         return
 
     table = Table(title=f"Validation results: {sbml_file}")
     table.add_column("Severity", style="bold")
+    table.add_column("Rule", justify="right")
+    table.add_column("Line", justify="right")
     table.add_column("Message")
-
-    has_error = False
-    for msg in msgs:
-        if msg.startswith("[Error]") or msg.startswith("[Fatal]"):
-            table.add_row("[red]ERROR[/red]", msg)
-            has_error = True
-        else:
-            table.add_row("[yellow]WARNING[/yellow]", msg)
-
+    style = {"Fatal": "red", "Error": "red", "Warning": "yellow"}
+    for d in diags:
+        colour = style.get(d.severity, "cyan")
+        table.add_row(f"[{colour}]{d.severity.upper()}[/{colour}]", str(d.rule_id), str(d.line), d.message)
     console.print(table)
-    if has_error:
-        raise click.ClickException("SBML validation reported errors.")
+
+    failing = {"Error", "Fatal"} | ({"Warning"} if strict else set())
+    bad = [d for d in diags if d.severity in failing]
+    if bad:
+        kinds = "errors or warnings (--strict)" if strict else "errors"
+        rules = ", ".join(sorted({str(d.rule_id) for d in bad}))
+        raise click.ClickException(f"SBML validation reported {kinds}: rule(s) {rules}.")
 
 
 if __name__ == "__main__":

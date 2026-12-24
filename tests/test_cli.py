@@ -133,6 +133,39 @@ class TestValidateCommand:
         _assert_cli_success(result)
 
 
+_WARNING_ONLY_SBML = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">'
+    '<model id="m" timeUnits="second"><listOfParameters>'
+    '<parameter id="k" value="1" constant="true"/>'  # no units: modelling-practice warning 80701
+    "</listOfParameters></model></sbml>"
+)
+
+
+class TestValidateRuleIdsAndStrict:
+    """Phase 2h: the CLI names each finding's validation rule and has a strict mode."""
+
+    def test_findings_show_their_rule_id(self, runner, tmp_path):
+        f = tmp_path / "w.xml"
+        f.write_text(_WARNING_ONLY_SBML)
+        result = runner.invoke(cli, ["validate", str(f)])
+        _assert_cli_success(result)
+        assert "80701" in result.output
+
+    def test_strict_fails_on_warnings(self, runner, tmp_path):
+        f = tmp_path / "w.xml"
+        f.write_text(_WARNING_ONLY_SBML)
+        result = runner.invoke(cli, ["validate", "--strict", str(f)])
+        assert result.exit_code == 1
+        assert "80701" in result.output
+
+    def test_strict_passes_a_clean_file(self, runner, tmp_path):
+        f = tmp_path / "ok.xml"
+        f.write_text(_WARNING_ONLY_SBML.replace('constant="true"/>', 'units="second" constant="true"/>'))
+        result = runner.invoke(cli, ["validate", "--strict", str(f)])
+        _assert_cli_success(result)
+
+
 class TestConvertNewInputs:
     def test_reactions_only_dict_is_detected(self, runner, tmp_path):
         src = tmp_path / "rxn.py"

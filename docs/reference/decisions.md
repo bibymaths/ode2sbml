@@ -155,3 +155,38 @@ but a written SBML file holds 15 significant digits.
 - An upstream request is drafted in `docs/reference/upstream-issues.md` for the owner to file.
 
 *Standing order §11 (dependency limitation, does not block a gate).*
+
+**DEC-018 — 2026-12-24 — A comparison of two constants with a complex value can hang SymPy.**
+SymPy 1.14 loops until its stack overflows when it builds a `Piecewise` whose condition compares two
+constants and one of them is complex-valued. The minimal case is `Piecewise((x, Eq(-1, (-pi/5)**log(4))), (y, True))`:
+`_canonical_coeff` turns the condition into `Eq(1, zoo*(...))` and `Piecewise.eval` never returns.
+`from_sbml` and `parse_formula` both build such a `Piecewise` (through sbmlmath and SymPy), so a document with that
+condition hangs instead of converting.
+- Not worked around: the condition is decidable only numerically, and a real model essentially never has one;
+  all 1485 reference-pass test-suite cases convert. Rewriting the reader to keep SymPy away from every
+  constant subtree is a large change for an input nobody writes.
+- The property tests no longer generate comparisons of two constants (`_compares_a_variable`) or constant
+  subexpressions SymPy knows to be non-real (`asin(2)`: NaN in SBML, folded as complex by SymPy), so they test
+  ode2sbml and not this SymPy bug. The same tests now evaluate entirely in NumPy and keep sample points away
+  from float literals (DEC-017), which were test-harness defects.
+- Upstream report drafted in `docs/reference/upstream-issues.md`.
+
+*Standing order §11 (dependency limitation, does not block a gate).*
+
+**DEC-019 — 2026-12-24 — Overdetermination at events (§8.2.3) and what counts as an equation.**
+§8.2.3 (p. 151) asks that the equations from the rules and the assignments of *each* event not be
+overdetermined; libsbml checks only the Appendix B system (rule 10601). `validators.structure`
+adds the per-event check, with these readings:
+- The per-event system is the assignment rules, the algebraic rules and that event's assignments, matched
+  over the Appendix B variables. Rate rules and reactions are left out: an event assignment to a rate-rule
+  variable or a reacting species is a reset of its state, not a second equation for it.
+- An algebraic rule without math (optional in L3V2) is not an equation; an assignment rule without math still
+  fixes its variable. Both as libsbml does (checked: test-suite case 01244 and hand-made documents).
+- When there is a conflict, it is reported on the algebraic rule (they are matched last), since they are the
+  equations that may choose their variable.
+- The validator reports a per-event conflict as a **Warning** under rule 10601: §8 is "recommended practice",
+  though its text says "must". `--strict` fails on it.
+- Cross-check: on all 1533 in-scope semantic test-suite cases, `overdetermined` agrees with libsbml's 10601 and
+  `algebraic_loops` with 20906 (no case reports either; no case is overdetermined at an event).
+
+*Standing order §11 (interpretation that does not change simulation results).*
