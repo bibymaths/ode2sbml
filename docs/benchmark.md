@@ -16,6 +16,10 @@ Every in-scope semantic case of the SBML Test Suite goes through **round trip A*
 | … round trip B, Convention B (IR → `to_python` → `from_dict`) | 1485 | 100.0% |
 | … round trip B, Convention C (IR → `to_python` → `from_sympy`) | 1485 | 100.0% |
 | reference fails, round trip A passes anyway | 0 of 48 | |
+| reference fails: written document **structurally equivalent** to the original | **48** of 48 | 100.0% |
+| reference passes: structurally equivalent too | 1485 of 1485 | 100.0% |
+
+Where no simulator can check a case, the written document is compared with the original element by element (`benchmarks/testsuite/equivalence.py`, DEC-020): every element and attribute must match, with three allowances: the order of rules, math compared by value (operand order, literal units, rational literals, constants folded to 15 digits), and a number used as a boolean written as `x != 0` (§3.4.4).
 
 ## Versions
 

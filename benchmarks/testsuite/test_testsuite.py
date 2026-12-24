@@ -57,7 +57,8 @@ def test_round_trip_a_passes_every_reference_pass_case(results):
 @pytest.mark.parametrize("trip", ["roundtrip_b", "roundtrip_c"])
 def test_python_round_trips_pass_every_reference_pass_case(results, trip):
     """Standing order §6, round trip B: IR -> to_python -> rebuilt model -> SBML -> simulate."""
-    failed = {r["id"]: r[trip] for r in _reference_pass(results) if r[trip] != "pass"}
+    # "pass (identical SBML)": the rebuilt document is the one round trip A simulated
+    failed = {r["id"]: r[trip] for r in _reference_pass(results) if not r[trip].startswith("pass")}
     assert {k: v for k, v in failed.items() if k not in KNOWN_EXCEPTIONS} == {}
 
 
