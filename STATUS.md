@@ -67,7 +67,7 @@ Branch: `feat/l3v2-core-completion`.
   petab 0.7.0, python-libsbml 5.20.4, pydantic 2.10.
 
 ## Current numbers
-- Tests: 172 passed (py3.12, latest deps); 135+ pass on py3.10 with the exact floors. Coverage: 90%
+- Tests: 172 passed (py3.12, latest deps); 170 passed + 2 skipped (tomllib) on py3.10 with the exact floors. Coverage: 90%
   (model 87%, mathml_utils 86%, sbml_writer 88%, sbml_reader 92%, parser 91%, cli 78%).
 - SBML Test Suite 3.5.0: 1823 semantic cases; 1533 in scope; reference passes 1485; round trip A
   passes 1485/1485 (100%) with 0 new libsbml errors. The 48 reference failures are all delay
