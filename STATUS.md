@@ -29,24 +29,30 @@ Branch: `feat/l3v2-core-completion`.
 
 ### Phase 3 — SBML Test Suite benchmark (§6)
 - [x] Runner + `testsuite` marker; pinned test-suite release (3.5.0, SHA-256 checked); scope filter from tags
-- [ ] Round trip A; round trip B; syntactic suite
+- [x] Round trip A; round trip B; syntactic suite
   - [x] Round trip A: 1485/1485 reference-pass cases pass
   - [x] Round trip B: Conventions B and C each pass 1485/1485 (f030943)
-  - [ ] Syntactic suite (also cross-check `structure` against libsbml 10601/20906 fail cases); structural check for the 48 delay cases the reference cannot simulate
-- [ ] `docs/benchmark.md` generated; release bar met (generated for f71db15; regenerate from the release commit)
+  - [x] Syntactic suite: 1159/1159 L3V2 Core cases agree; `structure` agrees on 21/21 10601/20906 cases (148b945)
+  - [x] Structural equivalence (DEC-020): 48/48 delay cases (and 1485/1485 others) match the original
+- [x] Scheduled CI benchmark job (`benchmark.yml`, weekly + called by `publish.yml`, results attached to the release)
+- [ ] `docs/benchmark.md` generated; release bar met (6/6 bar tests pass at 286a662; regenerate from the release commit)
 
 ### Phase 4 — PEtab v1/v2 (§7)
-- [ ] v1 D6 fixed; v2 writer; lint + round-trip tests; petab floor recorded
+- [x] v1 D6 fixed; v2 writer; lint + round-trip tests; petab floor recorded
   - [x] v1 D6 fixed (`parameter_options`, bounds contain nominal, empty-measurements warning)
+  - [x] v2 writer from `petab.v2` objects; v1 condition-target fix; both lint clean and round-trip (5223f70)
+  - [x] Floors (DEC-021): v1 petab ≥ 0.7.0; `[petab2]` petab ≥ 0.10.0 + scipy ≥ 1.13.1 (Python ≥ 3.12)
+  - [x] Optional AMICI/pyPESTO smoke test in a pixi env (`pixi run smoke`, c6025d5)
 
 ### Phase 5 — prior art (§8)
-- [ ] `docs/reference/prior-art.md`
+- [x] `docs/reference/prior-art.md` (f4eef46)
 
 ### Phase 6 — docs, CI, packaging (§9)
 - [ ] CI (D8), pyproject (D7, D9), docs/tutorials, README feature table, CITATION/zenodo
   - [x] CI (D8): every push/PR, py3.10–3.13 latest + 3.10 lowest floors, ruff; publish gated on tests for the tag
   - [x] pyproject (D7, D9): classifiers 3.10–3.13, floors tested on 3.10 (`ci/constraints-lowest.txt`), `[benchmark]` extra
-  - [ ] scheduled benchmark job; docs/tutorials; README feature table; CITATION/zenodo
+  - [x] scheduled benchmark job
+  - [ ] docs/tutorials review; README feature table; 0.1 → 0.2 migration note; CITATION/zenodo; requirements.txt
 
 ### Release (§10)
 - [ ] All seven gates green; PR; merge; tag v0.2.0
@@ -80,18 +86,31 @@ Branch: `feat/l3v2-core-completion`.
   for the harness. Reviewed: none runs the test suite, and harness time is simulation, not parsing; to be
   cited in `docs/reference/prior-art.md`.
 
+### 2026-12-24 — session 4
+- Syntactic suite stage, structural equivalence for the 48 delay cases (DEC-020), scheduled benchmark
+  workflow; release bar 6/6 (148b945, 286a662).
+- Fixes found along the way: `quotient` is integer-valued, which stops a PrecisionExhausted crash in
+  `from_sbml` (983842f); concentration → compartment dependency in the loop check (1ce262d);
+  `to_python` on pydantic 2.10 (5ec329f, found by the floors rerun); v1 PEtab bundles listed
+  condition targets as free parameters (5223f70).
+- Property tests made deterministic, and compared with the 15-digit written form (e8909ab, 9efa4aa).
+- PEtab v2 export (DEC-021), `--petab-version`, tested tutorial (5223f70); prior art (f4eef46).
+- AMICI's sdist would not build with this machine's toolchain (`/usr/bin/ranlib` cannot load
+  `libbfd-2.20.51…so`). The owner asked for a pixi env; it uses conda-forge's toolchain (c6025d5).
+
 ## Current numbers
-- Tests: 271 passed (py3.12, latest deps), coverage 92% (sbml_validator 97%, structure 98%, cli 83%).
-  py3.10 floors last run at session 2 (170 passed + 2 skipped); rerun before release.
-- SBML Test Suite 3.5.0: 1823 semantic cases; 1533 in scope; reference passes 1485; round trip A and
-  round trip B (Conventions B and C) each pass 1485/1485 with 0 new libsbml errors. The 48 reference
-  failures are all delay (DDE) cases that libroadrunner cannot simulate.
+- Tests: 320 passed (py3.12, latest deps + `[petab2]`), coverage 93% (`_petab_v2` 91%, petab_writer 94%,
+  cli 87%). py3.10 floors: 301 passed, 4 skipped (v2, roadrunner), coverage 89% there.
+- Property tests: seeds 1–360 swept; every failure found was fixed (DEC-017, DEC-018; the `quotient` bug).
+- SBML Test Suite 3.5.0: 1823 semantic cases; 1533 in scope; reference passes 1485; round trips A, B, C
+  each 1485/1485 with 0 new libsbml errors; 48/48 delay cases structurally equivalent; syntactic
+  1159/1159 agree. Release bar: 6/6.
+- Smoke (pixi): AMICI simulates the v1 bundle as SciPy does; v2 likelihood equals v1; pyPESTO agrees.
 
 ## Next
-- Phase 3: syntactic suite (+ structure cross-check on its 10601/20906 cases); structural check for the
-  48 delay cases; scheduled CI benchmark job; regenerate `docs/benchmark.md` from the release commit.
-- Phase 4 PEtab v2 writer, lint + round trip for v1/v2, petab floor; Phase 5 prior art; Phase 6 docs,
-  README table, migration note, CITATION/zenodo, requirements.txt; release gates.
+- Phase 6: README feature table (honest), Release 2 reference, 0.1 → 0.2 migration note, tutorials
+  review, CITATION.cff/.zenodo.json, `requirements.txt`; matrix statuses; then the release gates
+  (`uv build`, clean-venv install + quick start, git-cliff CHANGELOG), PR, merge, tag.
 
 ## Questions for the owner
 1. DEC-005: two constructs are proposed as out of scope for 0.2.0 (SBase content on the `<sbml>`
