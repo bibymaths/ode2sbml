@@ -151,7 +151,7 @@ venv.bak/
 # Rope project settings
 .ropeproject
 
-# mkdocs documentation
+# documentation site (zensical build)
 /site
 
 # mypy
@@ -207,6 +207,11 @@ marimo/_lsp/
 __marimo__/
 
 *.xml
+# test fixtures are part of the repository (tests/test_packaging.py)
+!tests/fixtures/**/*.xml
 bundle*/
 results*/
 sbml*/
+
+# benchmark output (attached to releases, not committed)
+benchmarks/testsuite/out/

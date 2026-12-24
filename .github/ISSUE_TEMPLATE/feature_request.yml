@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an addition or change
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do and cannot
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: Spec section (if it is about SBML or PEtab)
+      placeholder: "e.g. SBML L3V2 §4.12.4, or PEtab v2 parameter table"
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal and alternatives

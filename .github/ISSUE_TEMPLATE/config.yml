@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://bibymaths.github.io/ode2sbml/
+    about: Tutorials, the input conventions, the coverage matrix and troubleshooting
+  - name: Security vulnerability
+    url: https://github.com/bibymaths/ode2sbml/security/policy
+    about: Report privately; do not open a public issue

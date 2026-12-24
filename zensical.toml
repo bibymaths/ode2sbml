@@ -1,0 +1,148 @@
+# Documentation site. Sources: docs/ ; build: uv run --only-group docs zensical build --strict ; output: site/ (gitignored)
+[project]
+site_name = "ode2sbml"
+site_description = "Python ODE models to SBML Level 3 Version 2 and PEtab, and SBML back to Python."
+site_author = "Abhinav Mishra"
+site_url = "https://bibymaths.github.io/ode2sbml/"
+repo_url = "https://github.com/bibymaths/ode2sbml"
+repo_name = "bibymaths/ode2sbml"
+edit_uri = "edit/main/docs/"
+copyright = "Copyright (c) 2026 Abhinav Mishra. MIT."
+docs_dir = "docs"
+site_dir = "site"
+use_directory_urls = true
+extra_css = ["stylesheets/brand.css"]
+nav = [
+  { "Home" = "index.md" },
+  { "Usage" = "usage.md" },
+  { "CLI" = "cli.md" },
+  { "Tutorials" = [
+    "tutorials/index.md",
+    { "Convention A - SciPy-style function" = "tutorials/convention-a.md" },
+    { "Convention B - dict model" = "tutorials/convention-b.md" },
+    { "Convention C - SymPy model" = "tutorials/convention-c.md" },
+    { "Reactions and kinetic laws" = "tutorials/reactions.md" },
+    { "Events" = "tutorials/events.md" },
+    { "Function definitions" = "tutorials/function-definitions.md" },
+    { "Units" = "tutorials/units.md" },
+    { "Notes, annotations and SBO" = "tutorials/annotations.md" },
+    { "Reading SBML and to_python" = "tutorials/from-sbml.md" },
+    { "PEtab export (v1 and v2)" = "tutorials/petab.md" },
+    { "Validation workflow" = "tutorials/validation.md" },
+  ] },
+  { "Benchmark" = "benchmark.md" },
+  { "Migrating from 0.1" = "migration.md" },
+  { "Reference" = [
+    { "Input conventions" = "reference/input-conventions.md" },
+    { "Spec coverage matrix" = "reference/spec-coverage.md" },
+    { "Spec coverage (Appendix A)" = "reference/spec-coverage-appendix-a.md" },
+    { "Architecture" = "architecture.md" },
+    { "Troubleshooting" = "reference/troubleshooting.md" },
+    { "Decision log" = "reference/decisions.md" },
+    { "Upstream issues" = "reference/upstream-issues.md" },
+    { "Prior art" = "reference/prior-art.md" },
+    { "Developer notes" = "reference/developer-notes.md" },
+  ] },
+  { "API" = [
+    "api/index.md",
+    { "Model IR" = "api/model.md" },
+    { "Parser" = "api/parser.md" },
+    { "SBML writer" = "api/sbml_writer.md" },
+    { "SBML reader" = "api/sbml_reader.md" },
+    { "Python emitter" = "api/python_emitter.md" },
+    { "PEtab writer" = "api/petab_writer.md" },
+    { "MathML utilities" = "api/mathml_utils.md" },
+    { "Validator" = "api/sbml_validator.md" },
+    { "Structural checks" = "api/structure.md" },
+    { "Annotations" = "api/annotations.md" },
+  ] },
+  { "Changelog" = "changelog.md" },
+]
+
+[project.theme]
+variant = "modern"
+language = "en"
+logo = "assets/brand/logo.svg"
+favicon = "assets/brand/favicon.svg"
+features = [
+  "content.code.copy",
+  "content.action.edit",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/bibymaths/ode2sbml"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/python"
+link = "https://pypi.org/project/ode2sbml/"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.tabbed.alternate_style = true
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
+
+[project.markdown_extensions.pymdownx.superfences]
+custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+
+# API reference, generated from the docstrings by mkdocstrings (griffe reads ode2sbml/ statically).
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["."]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "numpy"
+show_source = false
+show_root_heading = true
+show_root_full_path = true
+show_signature_annotations = true
+separate_signature = true
+members_order = "source"
+filters = ["!^_"]
+heading_level = 2

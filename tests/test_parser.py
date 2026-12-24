@@ -3,9 +3,8 @@
 import pytest
 
 import ode2sbml
-from ode2sbml.model import ODEModel
 from ode2sbml.converters.sbml_writer import model_to_sbml_string
-
+from ode2sbml.model import ODEModel
 
 # ---------------------------------------------------------------------------
 # Convention A fixtures
@@ -15,11 +14,11 @@ from ode2sbml.converters.sbml_writer import model_to_sbml_string
 def _lv_func_model() -> ODEModel:
     """Build a Lotka-Volterra model from a Convention A (scipy-style) function."""
     from tests.fixtures.lotka_volterra import (
-        model_func,
-        state_vars,
-        param_names,
         initial_conditions,
+        model_func,
+        param_names,
         parameter_values,
+        state_vars,
     )
 
     return ode2sbml.from_function(
@@ -171,19 +170,19 @@ class TestConventionB:
 
 class TestConventionC:
     def test_lorenz_species(self):
-        from tests.fixtures.lorenz import odes, params, inits
+        from tests.fixtures.lorenz import inits, odes, params
 
         m = ode2sbml.from_sympy(odes, params, inits, model_id="lorenz", model_name="L")
         assert len(m.species) == 3
 
     def test_lorenz_params(self):
-        from tests.fixtures.lorenz import odes, params, inits
+        from tests.fixtures.lorenz import inits, odes, params
 
         m = ode2sbml.from_sympy(odes, params, inits, model_id="lorenz", model_name="L")
         assert len(m.parameters) == 3
 
     def test_lorenz_rate_rules(self):
-        from tests.fixtures.lorenz import odes, params, inits
+        from tests.fixtures.lorenz import inits, odes, params
 
         m = ode2sbml.from_sympy(odes, params, inits, model_id="lorenz", model_name="L")
         assert len(m.rate_rules) == 3

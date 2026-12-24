@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import os
 
-from ode2sbml.model import ODEModel, Species, Parameter, Compartment, RateRule
 from ode2sbml.converters.petab_writer import write_petab
+from ode2sbml.model import Compartment, ODEModel, Parameter, RateRule, Species
 
 
 def _sir_model():
@@ -107,3 +107,14 @@ class TestWritePetab:
         yaml_path = write_petab(_sir_model(), new_dir)
         assert os.path.isdir(new_dir)
         assert os.path.isfile(yaml_path)
+
+
+def test_petab_version_check_uses_no_deprecated_api():
+    """petab 0.7.0 (the v1 floor, DEC-021) deprecates reading `petab.__version__`."""
+    import warnings
+
+    from ode2sbml.converters import _petab_v2
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        assert len(_petab_v2._petab_version()) == 3

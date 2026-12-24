@@ -1,0 +1,39 @@
+name: Bug report
+description: ode2sbml writes, reads or validates something wrongly, or crashes
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "This is public. Reduce the model to the smallest one that shows the problem, and do not paste unpublished models."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got (include libsbml rule ids from `ode2sbml validate`)
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: A short Python snippet or SBML document that shows it
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: Spec section (if you know it)
+      placeholder: "e.g. §4.11.3 (p. 71)"
+  - type: input
+    id: version
+    attributes:
+      label: Version and environment
+      placeholder: "ode2sbml version or commit, python-libsbml version, Python, OS"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Traceback or validator output
+      render: text

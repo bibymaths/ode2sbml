@@ -1,0 +1,73 @@
+{
+  "id": "legacy",
+  "name": "Legacy 0.1 model",
+  "compartments": [
+    {
+      "id": "cell",
+      "size": 1.0,
+      "units": "litre",
+      "constant": true
+    }
+  ],
+  "species": [
+    {
+      "id": "S",
+      "compartment": "cell",
+      "initial_value": 2.0,
+      "units": "mole",
+      "has_only_substance_units": true,
+      "boundary_condition": false,
+      "constant": false
+    },
+    {
+      "id": "P",
+      "compartment": "cell",
+      "initial_value": 0.0,
+      "units": "mole",
+      "has_only_substance_units": true,
+      "boundary_condition": false,
+      "constant": false
+    }
+  ],
+  "parameters": [
+    {
+      "id": "k",
+      "value": 0.5,
+      "units": "per_second",
+      "constant": true
+    },
+    {
+      "id": "v",
+      "value": 1.0,
+      "units": "dimensionless",
+      "constant": true
+    }
+  ],
+  "rate_rules": [
+    {
+      "variable": "S",
+      "formula": "-k*S"
+    },
+    {
+      "variable": "P",
+      "formula": "k*S"
+    }
+  ],
+  "assignment_rules": [
+    {
+      "variable": "v",
+      "formula": "S + P"
+    }
+  ],
+  "events": [
+    {
+      "trigger_formula": "t >= 5",
+      "assignments": {
+        "S": "1.0"
+      },
+      "delay": 0.5
+    }
+  ],
+  "time_units": "second",
+  "notes": "written by ode2sbml 0.1.3"
+}

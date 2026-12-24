@@ -1,0 +1,42 @@
+# Simulation smoke environment: AMICI + pyPESTO import and simulate the PEtab v1/v2
+# bundles ode2sbml writes (standing order §7, optional smoke test).
+#
+#   pixi run smoke
+#
+# AMICI and pyPESTO are not on conda-forge, so they come from PyPI; AMICI is built
+# from source here, with conda-forge's compilers, SWIG, BLAS and HDF5, so the build
+# does not depend on the host toolchain. Development itself uses uv (see CLAUDE.md).
+
+[workspace]
+name = "ode2sbml-smoke"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+python = "3.15.*"
+cxx-compiler = "*"
+c-compiler = "*"
+cmake = "*"
+make = "*"
+swig = "*"
+libopenblas = "*"
+libcblas = "*"
+hdf5 = "*"
+pkg-config = "*"
+
+[pypi-dependencies]
+ode2sbml = { path = ".", editable = true, extras = ["dev", "petab2"] }
+amici = "*"
+pypesto = "*"
+
+# Use conda-forge's prefixed toolchain, not the host's: CMake (AMICI compiles each model)
+# otherwise picks /usr/bin/ar and /usr/bin/ranlib.
+[activation.env]
+CC = "$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-cc"
+CXX = "$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-c++"
+AR = "$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-ar"
+RANLIB = "$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-ranlib"
+CMAKE_ARGS = "-DCMAKE_AR=$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-ar -DCMAKE_RANLIB=$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-ranlib"
+
+[tasks]
+smoke = "pytest -o addopts='' -m smoke tests/test_simulation_smoke.py -v"

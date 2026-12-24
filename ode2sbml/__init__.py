@@ -13,18 +13,42 @@ to_petab(model, outdir, observables, ...)
 
 from __future__ import annotations
 
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _version
+
+from .converters.petab_writer import write_petab
+from .converters.python_emitter import to_python
+from .converters.sbml_reader import SBMLReadError, from_sbml
+from .converters.sbml_writer import model_to_sbml_string, write_sbml
 from .model import (
+    AlgebraicRule,
     AssignmentRule,
     Compartment,
+    Constraint,
+    Creator,
+    CVTerm,
+    Delay,
+    Event,
+    EventAssignment,
     EventTrigger,
+    FunctionDefinition,
+    InitialAssignment,
+    KineticLaw,
+    LocalParameter,
+    ModelHistory,
+    ModifierSpeciesReference,
     ODEModel,
     Parameter,
+    Priority,
     RateRule,
+    Reaction,
     Species,
+    SpeciesReference,
+    Trigger,
+    Unit,
+    UnitDefinition,
 )
 from .parser import from_dict, from_function, from_sympy
-from .converters.sbml_writer import write_sbml, model_to_sbml_string
-from .converters.petab_writer import write_petab
 from .validators.sbml_validator import (
     SBMLValidationError,
     validate_sbml_doc,
@@ -53,10 +77,17 @@ def to_petab(
     observables=None,
     measurements=None,
     conditions=None,
+    *,
+    version: str = "1",
+    parameter_options=None,
+    experiments=None,
+    mapping=None,
 ) -> str:
     """
     Export *model* as a PEtab bundle to *outdir*.
 
+    ``version="1"`` (default) or ``"2"``; the other keywords are those of
+    :func:`ode2sbml.converters.petab_writer.write_petab`.
     Returns the path to the generated ``petab_problem.yaml``.
     """
     return write_petab(
@@ -65,10 +96,20 @@ def to_petab(
         observables=observables,
         measurements=measurements,
         conditions=conditions,
+        parameter_options=parameter_options,
+        version=version,
+        experiments=experiments,
+        mapping=mapping,
     )
 
 
+try:
+    __version__ = _version("ode2sbml")
+except PackageNotFoundError:  # pragma: no cover - running from a source tree
+    __version__ = "0+unknown"
+
 __all__ = [
+    "__version__",
     # IR classes
     "ODEModel",
     "Compartment",
@@ -77,10 +118,33 @@ __all__ = [
     "RateRule",
     "AssignmentRule",
     "EventTrigger",
+    "Event",
+    "Trigger",
+    "Delay",
+    "Priority",
+    "EventAssignment",
+    "AlgebraicRule",
+    "InitialAssignment",
+    "Constraint",
+    "FunctionDefinition",
+    "Unit",
+    "UnitDefinition",
+    "Reaction",
+    "SpeciesReference",
+    "ModifierSpeciesReference",
+    "KineticLaw",
+    "LocalParameter",
+    "CVTerm",
+    "Creator",
+    "ModelHistory",
     # Parsers
     "from_function",
     "from_dict",
     "from_sympy",
+    # Reader / emitter
+    "from_sbml",
+    "to_python",
+    "SBMLReadError",
     # Exporters
     "to_sbml",
     "to_petab",

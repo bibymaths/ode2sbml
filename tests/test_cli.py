@@ -131,3 +131,91 @@ class TestValidateCommand:
     def test_validate_file_with_warnings(self, runner, valid_sbml_file):
         result = runner.invoke(cli, ["validate", valid_sbml_file])
         _assert_cli_success(result)
+
+
+_WARNING_ONLY_SBML = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">'
+    '<model id="m" timeUnits="second"><listOfParameters>'
+    '<parameter id="k" value="1" constant="true"/>'  # no units: modelling-practice warning 80701
+    "</listOfParameters></model></sbml>"
+)
+
+
+class TestValidateRuleIdsAndStrict:
+    """Phase 2h: the CLI names each finding's validation rule and has a strict mode."""
+
+    def test_findings_show_their_rule_id(self, runner, tmp_path):
+        f = tmp_path / "w.xml"
+        f.write_text(_WARNING_ONLY_SBML)
+        result = runner.invoke(cli, ["validate", str(f)])
+        _assert_cli_success(result)
+        assert "80701" in result.output
+
+    def test_strict_fails_on_warnings(self, runner, tmp_path):
+        f = tmp_path / "w.xml"
+        f.write_text(_WARNING_ONLY_SBML)
+        result = runner.invoke(cli, ["validate", "--strict", str(f)])
+        assert result.exit_code == 1
+        assert "80701" in result.output
+
+    def test_strict_passes_a_clean_file(self, runner, tmp_path):
+        f = tmp_path / "ok.xml"
+        f.write_text(_WARNING_ONLY_SBML.replace('constant="true"/>', 'units="second" constant="true"/>'))
+        result = runner.invoke(cli, ["validate", "--strict", str(f)])
+        _assert_cli_success(result)
+
+
+class TestConvertNewInputs:
+    def test_reactions_only_dict_is_detected(self, runner, tmp_path):
+        src = tmp_path / "rxn.py"
+        src.write_text(
+            "model = {\n"
+            "    'species': {'A': 1.0, 'B': 0.0},\n"
+            "    'parameters': {'k': 0.2},\n"
+            "    'reactions': {'r': {'reactants': {'A': 1}, 'products': {'B': 1}, 'kinetic_law': 'k*A*cell'}},\n"
+            "}\n"
+        )
+        out = tmp_path / "rxn.xml"
+        result = runner.invoke(cli, ["convert", str(src), "-o", str(out)])
+        _assert_cli_success(result)
+        assert "<reaction" in out.read_text()
+
+    def test_to_python_output_converts(self, runner, tmp_path):
+        import ode2sbml
+
+        ir = ode2sbml.from_dict({"species": {"x": 1.0}, "parameters": {"a": 2.0}, "odes": {"x": "-a*x"}})
+        for conv in ("B", "C"):
+            src = tmp_path / f"gen_{conv}.py"
+            src.write_text(ode2sbml.to_python(ir, convention=conv))
+            out = tmp_path / f"gen_{conv}.xml"
+            result = runner.invoke(cli, ["convert", str(src), "-o", str(out)])
+            _assert_cli_success(result)
+            assert 'id="x"' in out.read_text()
+
+
+class TestConvertPetabVersion:
+    def test_default_is_v1(self, runner, dict_model_file, tmp_path):
+        import yaml
+
+        out = tmp_path / "bundle"
+        r = runner.invoke(cli, ["convert", dict_model_file, "-o", str(out), "-f", "petab"])
+        assert r.exit_code == 0, r.output
+        assert yaml.safe_load(open(out / "petab_problem.yaml"))["format_version"] == 1
+
+    def test_petab_version_2(self, runner, dict_model_file, tmp_path):
+        pytest.importorskip("petab.v2")
+        from ode2sbml.converters._petab_v2 import _MIN_PETAB, _petab_version
+
+        if _petab_version() < _MIN_PETAB:
+            pytest.skip("needs petab >= 0.10")
+        import yaml
+
+        out = tmp_path / "bundle"
+        r = runner.invoke(cli, ["convert", dict_model_file, "-o", str(out), "-f", "petab", "--petab-version", "2"])
+        assert r.exit_code == 0, r.output
+        assert yaml.safe_load(open(out / "petab_problem.yaml"))["format_version"] == "2.0.0"
+
+    def test_petab_version_needs_petab_format(self, runner, dict_model_file, tmp_path):
+        r = runner.invoke(cli, ["convert", dict_model_file, "-o", str(tmp_path / "o.xml"), "--petab-version", "2"])
+        assert r.exit_code != 0 and "--petab-version applies to --format petab" in r.output

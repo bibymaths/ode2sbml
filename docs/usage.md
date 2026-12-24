@@ -499,6 +499,6 @@ yaml_path = to_petab(
 print(yaml_path)
 ```
 
-!!! flame "Production recommendation"
+!!! note "Production recommendation"
 For reproducible workflows, keep your model specification, generated SBML, validation logs, and PEtab bundle under version control or workflow-managed output directories.
 

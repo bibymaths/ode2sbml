@@ -1,0 +1,14 @@
+name: Question
+description: Ask how to do something with ode2sbml
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: "Please check the [documentation](https://bibymaths.github.io/ode2sbml/) and the troubleshooting page first."
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What you are trying to do, and what you tried
+    validations:
+      required: true

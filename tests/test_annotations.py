@@ -12,20 +12,19 @@ test, and pass both `doc` and the target element to the test.
 
 from __future__ import annotations
 
-import pytest
 import libsbml
+import pytest
 
 from ode2sbml.annotations import (
-    SBO_SIMPLE_CHEMICAL,
-    SBO_MACROMOLECULE,
     SBO_GENE,
+    SBO_KINETIC_CONSTANT,
+    SBO_MACROMOLECULE,
     SBO_PARAMETER,
     SBO_RATE_LAW,
-    SBO_KINETIC_CONSTANT,
-    set_sbo_term,
+    SBO_SIMPLE_CHEMICAL,
     add_miriam_annotation,
+    set_sbo_term,
 )
-
 
 # ── fixtures ──────────────────────────────────────────────────────────────────
 

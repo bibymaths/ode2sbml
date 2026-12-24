@@ -6,7 +6,7 @@ Convention B is the clearest format for reproducible model exchange inside Pytho
 
 Create `decay_dict.py`:
 
-```python
+```python title="decay_dict.py"
 model = {
     "species": {
         "x": 1.0,
@@ -65,5 +65,5 @@ model = {
 }
 ```
 
-!!! flame "Best default"
+!!! note "Best default"
     Use Convention B for published examples, tests, and tutorials. It is explicit, readable, and avoids AST parsing ambiguity.
