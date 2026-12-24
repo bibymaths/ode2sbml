@@ -101,7 +101,8 @@ def _dump(obj) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for name, info in type(obj).model_fields.items():
         val = getattr(obj, name)
-        default = info.get_default(call_default_factory=True)
+        # validated_data: required by pydantic 2.10 (the floor) with call_default_factory
+        default = info.get_default(call_default_factory=True, validated_data={})
         if name not in _ALWAYS and val == default:
             continue
         out[name] = _plain(val)
